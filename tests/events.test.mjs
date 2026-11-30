@@ -27,6 +27,12 @@ test('the algorithms colloquium appears for group 114 on 1 December', () => {
   assert.deepEqual(eventsOn('113','2026-12-01'),[]);
 });
 
+test('December tests appear on their announced dates for group 114', () => {
+  assert.deepEqual(eventsOn('114','2026-12-05').map(e=>e.title),['Контрольная по матанализу']);
+  assert.deepEqual(eventsOn('114','2026-12-12').map(e=>e.title),['Контрольная по линейной алгебре']);
+  assert.deepEqual(eventsOn('113','2026-12-05'),[]);
+});
+
 test('group 114 December announcement is scoped to this year and yields to the official credits', () => {
   const entries = announcedCredits('114',2026);
   assert.equal(entries.length,9);

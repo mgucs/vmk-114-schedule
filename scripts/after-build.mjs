@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {calendarFile} from '../lib/calendar.mjs';
 import {eventsOf} from '../lib/events.mjs';
+import {applyAnnouncedLessons} from '../lib/announced-lessons.mjs';
 import {groupSchedule,validTable} from '../lib/schedule-model.mjs';
 import {validTerm} from '../lib/term.mjs';
 const root=path.resolve('dist');
@@ -21,8 +22,9 @@ const source=JSON.parse(await readFile(path.join(root,'source.json'),'utf8'));
 if(validTable(source.schedule)){
   await mkdir(path.join(root,'calendar'),{recursive:true});
   const term=validTerm(source.faculty?.term)?source.faculty.term:null;
-  for(const group of Object.keys(source.schedule.groups))
-    await writeFile(path.join(root,'calendar',group+'.ics'),calendarFile({...groupSchedule(source.schedule,group),term},{},new Date(),{events:eventsOf(group),feed:true}));
+  const table=applyAnnouncedLessons(source.schedule);
+  for(const group of Object.keys(table.groups))
+    await writeFile(path.join(root,'calendar',group+'.ics'),calendarFile({...groupSchedule(table,group),term},{},new Date(),{events:eventsOf(group),feed:true}));
 }
 async function walk(dir){const found=[];for(const item of await readdir(dir,{withFileTypes:true})){const name=path.join(dir,item.name);if(item.isDirectory())found.push(...await walk(name));else found.push(path.relative(root,name).replaceAll('\\','/'));}return found;}
 // PDF parsing runs on GitHub; pdf.js is cached only for the in-app PDF viewer. App icons are read only when the site
