@@ -814,6 +814,21 @@ h1 .h-month { display:none; }
 .credit-day strong { font-size:13px; font-weight:650; overflow-wrap:anywhere; }
 .credit-time, .credit-day small { color:var(--muted-foreground); font-size:11px; font-weight:600; }
 .credit-time { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.exam-questions { margin:18px 0 22px; }
+.exam-questions h2 { margin:0 0 10px; font-size:clamp(21px,4.7vw,26px); line-height:1.2; letter-spacing:-.025em; }
+.exam-question-subject { padding:12px; border:1px solid var(--hair-strong); border-radius:16px; background:var(--card); }
+.exam-question-subject + .exam-question-subject { margin-top:8px; }
+.exam-question-subject h3 { margin:0; font-size:16px; font-weight:700; }
+.exam-question-subject p { margin:3px 0 10px; color:var(--muted-foreground); font-size:13px; }
+.exam-question-subject details { border-top:1px solid var(--hair); }
+.exam-question-subject summary { display:flex; align-items:center; gap:8px; min-height:44px; padding:4px 0; cursor:pointer; font-weight:600; }
+.exam-question-subject summary::-webkit-details-marker { display:none; }
+.exam-question-subject summary span { flex:1; }
+.exam-question-subject summary small, .exam-question-subject summary svg { flex-shrink:0; color:var(--muted-foreground); }
+.exam-question-subject details[open] summary svg { transform:rotate(180deg); }
+.exam-question-subject ol { margin:0 0 12px; padding-inline-start:2.25em; list-style:decimal; }
+.exam-question-subject li { padding:3px 0 3px 4px; font-size:14px; line-height:1.45; }
+.exam-question-subject li::marker { color:var(--muted-foreground); font-variant-numeric:tabular-nums; }
 .session-item.past { opacity:.5; }
 .session-time { padding-top:18px; font-size:15px; font-weight:650; font-variant-numeric:tabular-nums; }
 .session-body { min-width:0; }

@@ -1,5 +1,6 @@
 import {useState, type ReactNode} from 'react';
 import {ArrowUpRight} from 'lucide-react';
+import {ExamQuestions} from './exam-questions';
 import {announcedCredits, announcedTime, announcedType} from '../lib/announced-credits.mjs';
 
 export type Exam = {date:string; time:string; room:string; subject:string; lecturer:string};
@@ -80,6 +81,7 @@ export function SessionView({session, archive, lecturers = {}, subjects = [], gr
   if (!view) return <section className="session">
     <h1 className="session-title">Сессия</h1>
     <GroupCreditSchedule entries={groupCredits} today={today}/>
+    <ExamQuestions group={group} year={academicYear} season={coming}/>
     {compare}
     <div className="session-empty">
       <p>ВМК ещё не опубликовал официальное расписание зимней сессии.</p>
@@ -105,6 +107,7 @@ export function SessionView({session, archive, lecturers = {}, subjects = [], gr
   return <section className={`session ${live ? '' : 'archived'}`}>
     <h1 className="session-title">{seasons[view.season] || 'Сессия'} {years(view)}</h1>
     {live && <GroupCreditSchedule entries={groupCredits} today={today}/>}
+    {live && <ExamQuestions group={group} year={academicYear} season={view.season}/>}
     {!live && <p className="session-note">Прошлая сессия — чтобы представить, как пройдёт следующая: сколько зачётов, какие перерывы между экзаменами.{current ? '' : ' Расписание новой появится здесь само.'}</p>}
     {compare}
     {next && <div className="session-next">
