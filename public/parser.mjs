@@ -105,9 +105,6 @@ function lesson(day,rowId,start,end,cell,shared,year,suffix){
   let room=title.match(ROOM)?.[1]?.replace(/\s/g,'').replace('–','-')||'';
   if(room)title=title.replace(ROOM,'');
   let detail=cell.slice(split).map(l=>l.text).join('\n');
-  // Two consultations in one cell: the second one goes to the details.
-  const second=title.search(/\s+Консультация\.\s/i);
-  if(second>0){detail=[title.slice(second).trim(),detail].filter(Boolean).join('\n');title=title.slice(0,second);}
   const trailing=title.match(/\s+(\d{3})$/);
   if(trailing){room||=trailing[1];title=title.slice(0,trailing.index);}
   const inline=title.match(INLINE_TEACHER);
@@ -115,6 +112,15 @@ function lesson(day,rowId,start,end,cell,shared,year,suffix){
   title=title.replace(/(язык|России)\.$/,'$1');
   const type=/^Конс/i.test(title)?'consultation':/Физическая/.test(title)?'sport':(room&&(shared||/^П/.test(room)))||(shared&&/^(доцент|профессор|академик)/im.test(detail))?'lecture':'class';
   return {id:`${day}-${rowId}${suffix}`,day,start,end,title,detail,room,type,rule,raw};
+}
+function splitConsultations(cell) {
+  if (!/^Конс(?:ультация)?\./i.test(cell[0].text)) return [cell];
+  const entries = [[]];
+  for (const line of cell) {
+    if (entries.at(-1).length && /^Конс(?:ультация)?\./i.test(line.text)) entries.push([]);
+    entries.at(-1).push(line);
+  }
+  return entries;
 }
 function uniqueRows(items){
   const rows=[];
@@ -184,8 +190,10 @@ export async function parseAll(pdfjs,data) {
               }
               // The same text repeated in the lower part of a cell is one class, not two.
               if(n&&prev?.day===day&&prev.start===start&&prev.raw===cell.map(l=>l.text).join('\n'))continue;
-              const made=lesson(day,start,start,end,cell,shared,year,n++?`-${n}`:'');
-              list.push(made);prevCells.set(made,cell);
+              for (const entry of splitConsultations(cell)) {
+                const made=lesson(day,start,start,end,entry,shared,year,n++?`-${n}`:'');
+                list.push(made);prevCells.set(made,entry);
+              }
             }
           }
         }

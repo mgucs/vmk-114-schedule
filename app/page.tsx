@@ -17,6 +17,7 @@ import {UsefulView} from '@/components/useful';
 import {UpdateEntry, changeLabels, type Change, type HistoryEntry} from '@/components/changes';
 import {weekDates} from '@/lib/term-stats.mjs';
 import {eventsOn} from '@/lib/events.mjs';
+import {applyAnnouncedLessons} from '@/lib/announced-lessons.mjs';
 import {announcedCredits, announcedTime, announcedType} from '@/lib/announced-credits.mjs';
 import {AbsenceButton, AbsenceHistory, absenceDays, absenceId, useAbsences} from '@/components/attendance';
 import {SnapPager, type PagerHandle} from '@/components/snap-pager';
@@ -29,7 +30,7 @@ import {AppVersion, isOutdated} from '@/components/app-version';
 const CampusMap = lazy(() => import('@/components/campus-map').then(m => ({default:m.CampusMap})));
 import seed from '@/public/source.json';
 
-type Lesson = {id:string; day:number; start:string; end:string; title:string; detail:string; room:string; type:string; raw:string; rule:{from?:string; until?:string; dates?:string[]}|null};
+type Lesson = {id:string; day:number; start:string; end:string; title:string; detail:string; room:string; type:string; raw:string; sourceNote?:string; rule:{from?:string; until?:string; dates?:string[]}|null};
 type Schedule = {group:number; year:number; page:number; lessons:Lesson[]; sourceDate:string; sourceUrl:string; hash:string; savedAt:string};
 type Table = {year:number; groups:Record<string,{page:number; lessons:Lesson[]}>; sourceDate:string; sourceUrl:string; hash:string; savedAt:string};
 type Contacts = {room:string; phone:string; head:{name:string; email:string}|null; inspector:{name:string; email:string}|null};
@@ -196,6 +197,7 @@ function LessonCard({lesson,date,today,clock,change,next,hw,absence,preferredTea
       {!rows.length && lesson.room && <div className="teacher-row"><span/><Room room={lesson.room}/></div>}
       {now && <div className="progress" aria-hidden="true"><i style={{'--p':progress.toFixed(3)} as CSSProperties}/></div>}
       {change && <button className="changed-note" onClick={()=>window.dispatchEvent(new Event('vmk-open-changes'))}>{changeLabels(change)}<span>подробнее</span></button>}
+      {lesson.sourceNote && <p className="rule-note">{lesson.sourceNote}</p>}
       {missingTeacher && <p className="rule-note subgroup-warning">Преподаватель подгруппы изменился — показаны все варианты.</p>}
       {note && <p className="rule-note">{note}</p>}
       {stacked==='odd' && <p className="rule-note">По нечётным неделям</p>}
@@ -224,7 +226,7 @@ export default function Home() {
   // The first visit opens the group window by itself (onboarding.tsx); until a group is picked it cannot be closed.
   const [onboarding,setOnboarding] = useState(needsOnboarding);
   const [group,setGroupState] = useState(loadGroup), [groupsOpen,setGroupsOpen] = useState(onboarding);
-  const table = saved.snapshot.schedule;
+  const table = useMemo(()=>applyAnnouncedLessons(saved.snapshot.schedule),[saved.snapshot.schedule]);
   const faculty = useMemo(() => readFaculty(saved.snapshot), [saved.snapshot]);
   const streamList = useMemo(() => streams(table), [table]);
   // One object while nothing in it changes: the days it gives (lessonsOn) are kept per object.

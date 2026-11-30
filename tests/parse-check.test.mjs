@@ -4,7 +4,9 @@ import {readFile} from 'node:fs/promises';
 import * as pdfjs from '../public/vendor/pdf.mjs';
 import {parseAll, readQualifiers} from '../public/parser.mjs';
 import {checkTable, lessonWarnings} from '../lib/parse-check.mjs';
-import {ruleActive} from '../lib/schedule-model.mjs';
+import {groupSchedule, ruleActive, teacherRows} from '../lib/schedule-model.mjs';
+import {applyAnnouncedLessons} from '../lib/announced-lessons.mjs';
+import {lessonsOn} from '../lib/day-glance.mjs';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('../public/vendor/pdf.worker.mjs', import.meta.url).href;
 
@@ -49,6 +51,44 @@ test('every saved VMK PDF parses without a single doubtful place', async () => {
     const {groups} = await parseAll(pdfjs, await readFile(new URL(`./fixtures/${name}`, import.meta.url)));
     assert.deepEqual(checkTable(groups), [], name);
   }
+});
+
+test('27 November grid agrees with the four PDF pages, including rooms and both FIIT consultations', async () => {
+  const table = await parseAll(pdfjs, await readFile(new URL('./fixtures/schedule-2711.pdf', import.meta.url)));
+  const counts = Object.fromEntries(Object.entries(table.groups).map(([group,{lessons}])=>[
+    group, Array.from({length:6},(_,day)=>lessons.filter(l=>l.day===day).length).join(''),
+  ]));
+  // Entries read from the PDF columns, Monday through Saturday, including interfaculty courses.
+  assert.deepEqual(counts, {
+    101:'543530',102:'543540',103:'554530',104:'534550',105:'544530',106:'454532',107:'544530',
+    108:'554530',109:'554440',110:'544550',111:'544550',112:'544450',113:'544530',114:'354432',
+    115:'534450',116:'454540',117:'544440',118:'344352',119:'454450',120:'324550',141:'754540',142:'754560',
+  });
+  assert.deepEqual(checkTable(table.groups), []);
+  const lab = (group,id) => teacherRows(table.groups[group].lessons.find(l=>l.id===id).detail);
+  assert.deepEqual(lab('104','0-14:35'), [{teacher:'Гуляев Д.А.',room:'МЗ-1',note:''},{teacher:'Кулагин А.В.',room:'МЗ-0',note:''}]);
+  assert.deepEqual(lab('109','1-14:35'), [{teacher:'Грацианова Т.Ю.',room:'248',note:''},{teacher:'Елисеева М.',room:'',note:''}]);
+  assert.deepEqual(lab('118','1-14:35'), [{teacher:'Потапова Н.М.',room:'785',note:''},{teacher:'Перцева З.Н.',room:'71',note:''}]);
+  for (const group of ['141','142']) {
+    const rows = table.groups[group].lessons.filter(l=>l.day===0 && l.start==='14:35' && l.type==='consultation');
+    assert.deepEqual(rows.map(l=>[l.title,l.detail,l.room]), [
+      ['Консультация. Алгебра и аналитическая геометрия','Мокроусов Илья Сергеевич','510'],
+      ['Консультация. Математический анализ','Фоменко Татьяна Николаевна','510'],
+    ]);
+  }
+
+  const adjusted = applyAnnouncedLessons(table);
+  assert.strictEqual(adjusted.groups['113'],table.groups['113']);
+  const schedule = groupSchedule(adjusted,'114');
+  assert.equal(lessonsOn(schedule,'2026-11-25')[0].title,'Алгоритмы и алгоритмические языки');
+  assert.ok(lessonsOn(schedule,'2026-12-01').some(l=>l.title==='Алгоритмы и алгоритмические языки'));
+  for (const date of ['2026-12-02','2026-12-09','2026-12-16']) {
+    const [first,second] = lessonsOn(schedule,date);
+    assert.deepEqual([first.title,first.start,first.end,first.room,first.detail], ['Линейная алгебра','09:00','10:20','','']);
+    assert.equal(second.start,'10:30');
+    assert.ok(!lessonsOn(schedule,date).some(l=>l.title==='Алгоритмы и алгоритмические языки'));
+  }
+  assert.strictEqual(applyAnnouncedLessons(adjusted),adjusted);
 });
 
 test('the self-check catches what a misread PDF looks like', () => {
