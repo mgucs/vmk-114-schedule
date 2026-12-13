@@ -3,3 +3,5 @@ dist/
 .vite/
 test-results/
 tools/out/
+__pycache__/
+*.pyc

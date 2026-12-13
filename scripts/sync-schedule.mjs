@@ -1,4 +1,6 @@
-import {appendFile, copyFile, mkdir, readFile, writeFile} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {appendFile, readFile, writeFile} from 'node:fs/promises';
 import * as pdfjs from '../public/vendor/pdf.mjs';
 import {parseAll} from '../public/parser.mjs';
 import {checkSource, download} from './source-check.mjs';
@@ -10,12 +12,15 @@ const previous = JSON.parse(await readFile(new URL('source.json',root),'utf8'));
 previous.schedule ||= JSON.parse(await readFile(new URL('initial.json',root),'utf8'));
 const {pdf, snapshot} = await checkSource({previous, parse:bytes => parseAll(pdfjs,bytes)});
 if (pdf) {
-  // The replaced PDF is kept in public/archive, and the update in the history links to it.
+  // Every deployed PDF is already committed as latest.pdf. Link to the exact prior revision.
   const entry = snapshot.history[0];
   if (previous.hash && previous.hash !== snapshot.hash && entry?.pdfChanged && entry.detectedAt === snapshot.attemptedAt) {
-    const name = `archive/schedule-${previous.date || 'unknown'}-${previous.hash.slice(0,8)}.pdf`;
-    try { await mkdir(new URL('archive/',root),{recursive:true}); await copyFile(new URL('latest.pdf',root), new URL(name,root)); entry.previousPdf = name; }
-    catch (error) { console.log('Не удалось сохранить прошлый PDF:', error instanceof Error ? error.message : error); }
+    try {
+      const revision = execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+      const tracked = execFileSync('git',['show',revision+':public/latest.pdf'],{maxBuffer:8_000_000});
+      if (createHash('sha256').update(tracked).digest('hex')!==previous.hash) throw Error('В Git другая версия PDF.');
+      entry.previousRevision = revision;
+    } catch (error) { console.warn('Не найдена версия прошлого PDF в Git:',error.message); }
   }
   await writeFile(new URL('latest.pdf',root),pdf);
   await writeFile(new URL('initial.json',root),JSON.stringify(snapshot.schedule,null,2)+'\n');

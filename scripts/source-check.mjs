@@ -4,14 +4,22 @@ import {guardGroups} from '../lib/guard.mjs';
 import {DEFAULT_GROUP, HISTORY_LIMIT, PARSER_VERSION, diffTables, validHistory, validTable} from '../lib/schedule-model.mjs';
 
 export const PAGE = 'https://cs.msu.ru/studies/schedule';
-export function readMetadata(html) {
+export function readMetadata(html, course = 1) {
+  if (!Number.isInteger(course) || course < 1 || course > 6) throw Error('Неверный номер курса.');
   const section = html.split(/Бакалавриат и интегрированные магистры/i)[1]?.split(/Магистратура и второе высшее образование/i)[0];
   if (!section) throw Error('На сайте ВМК изменился раздел расписаний.');
   const date = section.replace(/<[^>]*>/g,' ').match(/Расписание\s+обновлено\s+(\d{2}\.\d{2}\.\d{4})/i)?.[1];
   if (!date) throw Error('Не найдена дата обновления на сайте ВМК.');
   const anchors = [...section.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
-  const href = anchors.find(a => /101\s*(?:[–—-]|&ndash;|&#8211;)\s*121/.test(a[2].replace(/<[^>]*>/g,'')))?.[1];
-  if (!href) throw Error('Не найдена ссылка на расписание первого курса.');
+  // Match a range within the requested course, even when its last group changes.
+  const ranges = anchors.filter(([, , label]) => {
+    const text = label.replace(/<[^>]*>/g,'').replace(/&nbsp;|&#160;/g,' ');
+    const range = text.match(/\b(\d{3})\s*(?:[–—-]|&ndash;|&#8211;)\s*(\d{3})\b/);
+    return range && Number(range[1])===course*100+1 && Number(range[2])>Number(range[1]) && Number(range[2])<(course+1)*100;
+  });
+  const links = [...new Set(ranges.map(a=>a[1]))];
+  if (links.length!==1) throw Error('Не удалось однозначно определить расписание курса '+course+'.');
+  const [href] = links;
   const url = new URL(href.replace(/&amp;/g,'&'), PAGE);
   if (url.origin !== 'https://cs.msu.ru' || !url.pathname.startsWith('/sites/cmc/files/') || !url.pathname.endsWith('.pdf') || url.search || url.hash)
     throw Error('Неизвестная ссылка на PDF.');

@@ -1,20 +1,21 @@
-import React, {Suspense, createContext, lazy, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties} from 'react';
+import React, {createContext, lazy, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties} from 'react';
 import {ArrowUpRight, Ellipsis, CalendarDays, CalendarRange, ChevronDown, GraduationCap, History, ChevronLeft, ChevronRight, RefreshCw, Share2, WifiOff, X} from 'lucide-react';
 import {Dialog, DialogContent, DialogTitle, DialogDescription} from '@/components/ui/dialog';
-import {DEFAULT_GROUP, cleanTitle, groupSchedule, teacherRows, validSnapshot, verification} from '@/lib/schedule-model.mjs';
-import {ThemeButton,HomeworkButton,HomeworkEditor,useCalendarExport,useHomework,useIconPicker,type Task} from '@/components/personal';
+import {cleanTitle, groupSchedule, teacherRows, verification} from '@/lib/schedule-model.mjs';
+import {ThemeButton,useCalendarExport,useIconPicker} from '@/components/personal-controls';
+import {HomeworkButton,HomeworkEditor,useHomework,type Task} from '@/components/homework';
+import {Deferred} from '@/components/deferred';
 import {useSearch} from '@/components/search';
 import {useSubgroups} from '@/components/subgroups';
 import {dayGlance, duration, focusDate, lessonsOn, minutes, roomFor} from '@/lib/day-glance.mjs';
 import {dayKind, isStacked, termEnd, validTerm, weekOf} from '@/lib/term.mjs';
-import {SessionView, isCurrent, type Session} from '@/components/session';
+import type {Session} from '@/components/session';
+import {isCurrent} from '@/lib/session-state';
 import {OpenTeacher, TeacherName, useTeacherCard} from '@/components/teacher';
 import {markOnboarded, needsOnboarding} from '@/components/onboarding';
 import {SectionTabs, sectionIndex, type Section} from '@/components/section-tabs';
-import {TermCalendar} from '@/components/term-calendar';
-import {StatsDialog} from '@/components/term-stats';
-import {UsefulView} from '@/components/useful';
-import {UpdateEntry, changeLabels, type Change, type HistoryEntry} from '@/components/changes';
+
+import {UpdateEntry, pdfsAfter, changeLabels, type Change} from '@/components/changes';
 import {weekDates} from '@/lib/term-stats.mjs';
 import {eventsOn} from '@/lib/events.mjs';
 import {applyAnnouncedLessons} from '@/lib/announced-lessons.mjs';
@@ -24,29 +25,25 @@ import {SnapPager, type PagerHandle} from '@/components/snap-pager';
 import {LiveDay, setLiveDay} from '@/components/live-day';
 import {Wallpaper} from '@/components/wallpaper';
 import {findRoom} from '@/lib/map-route.mjs';
-import {PdfViewer} from '@/components/pdf-viewer';
-import {AppVersion, isOutdated} from '@/components/app-version';
+
+import {AppVersion} from '@/components/app-version';
+import {asset, loadGroup, useScheduleSync} from '@/lib/use-schedule-sync';
+import {readNotices as loadNotices, readStorage, storageKeys, writeStorage} from '@/lib/storage.mjs';
+
+import type {Lesson, Schedule, Table, Faculty, Snapshot} from '@/lib/schedule-types';
+
+const SessionView = lazy(() => import('@/components/session').then(m=>({default:m.SessionView})));
+const TermCalendar = lazy(() => import('@/components/term-calendar').then(m=>({default:m.TermCalendar})));
+const StatsDialog = lazy(() => import('@/components/term-stats').then(m=>({default:m.StatsDialog})));
+const UsefulView = lazy(() => import('@/components/useful').then(m=>({default:m.UsefulView})));
+const PdfViewer = lazy(() => import('@/components/pdf-viewer').then(m=>({default:m.PdfViewer})));
 // three.js is loaded only when the map is opened.
 const CampusMap = lazy(() => import('@/components/campus-map').then(m => ({default:m.CampusMap})));
-import seed from '@/public/source.json';
 
-type Lesson = {id:string; day:number; start:string; end:string; title:string; detail:string; room:string; type:string; raw:string; sourceNote?:string; rule:{from?:string; until?:string; dates?:string[]}|null};
-type Schedule = {group:number; year:number; page:number; lessons:Lesson[]; sourceDate:string; sourceUrl:string; hash:string; savedAt:string};
-type Table = {year:number; groups:Record<string,{page:number; lessons:Lesson[]}>; sourceDate:string; sourceUrl:string; hash:string; savedAt:string};
-type Contacts = {room:string; phone:string; head:{name:string; email:string}|null; inspector:{name:string; email:string}|null};
-type Faculty = {term?:{start:string; end:string; odd:boolean}[]; notices?:string[]; contacts?:Contacts; session?:Session; archive?:Session[]};
-type ParseWarning = {group:string; id:string; title:string; day:number; start:string; text:string};
-type Snapshot = {parseWarnings?:ParseWarning[]; schema:number; status:string; attemptedAt:string; checkedAt:string|null; error:string|null; date:string; url:string; hash:string; schedule:Table; history:HistoryEntry[]; faculty?:Faculty};
-type Saved = {snapshot:Snapshot; syncedAt:string};
 const dayNames = ['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
 const shortDays = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
 const typeNames:Record<string,string> = {lecture:'Лекция', class:'Семинар', consultation:'Консультация'};
-const storageKey = 'vmk-v2';
-const groupKey = 'vmk-group';
 const RECENT = 7*86400000;
-const dataCache = 'vmk114-data-v1';
-const asset = (path:string) => import.meta.env.BASE_URL + path.replace(/^\//,'');
-const pdfKey = (hash:string) => asset(`saved-schedule-${hash}.pdf`);
 // Date formatters are made once: creating one (or calling toLocaleDateString, which makes one each time) is slow,
 // and a turn of the day formats dozens of dates — it was a visible part of the redraw on a phone.
 const formats = new Map<string,Intl.DateTimeFormat>();
@@ -89,10 +86,8 @@ function readFaculty(snapshot:Snapshot) {
   return {term:validTerm(f.term) ? f.term! : null, notices:Array.isArray(f.notices) ? f.notices.filter(n => typeof n==='string').slice(0,8) : [],
     contacts:f.contacts && typeof f.contacts.room==='string' ? f.contacts : null, session, archive:Array.isArray(f.archive) ? f.archive.filter(valid) : []};
 }
-const noticeKey = 'vmk-notices-read';
 // detectedAt of the newest VMK update whose marks the user has hidden.
-const seenKey = 'vmk-changes-seen';
-const loadSeen = () => { try { return localStorage.getItem(seenKey) || ''; } catch { return ''; } };
+const loadSeen = () => readStorage(storageKeys.seenChanges) || '';
 const fold = (s:string) => s.toLowerCase().replace(/ё/g,'е');
 const surnames = (detail:string) => (teacherRows(detail) as {teacher:string}[]).map(r => r.teacher.replace(/^(?:\S+\s+)*?([А-ЯЁ][а-яё]{3,})(?:\s+[А-ЯЁ].*)?$/, '$1')).filter(s => /^[А-ЯЁ][а-яё]{3,}$/.test(s));
 const months = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
@@ -104,16 +99,6 @@ function noticeFor(notices:string[], lesson:Lesson, date:string) {
     const m = n.match(/(\d{1,2})\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)/i);
     return !m || date.slice(5) === `${String(months.indexOf(m[2].toLowerCase())+1).padStart(2,'0')}-${m[1].padStart(2,'0')}`;
   });
-}
-function initialState():Saved {
-  const fallback = ():Saved => ({snapshot:seed as Snapshot, syncedAt:''});
-  try {
-    const old = JSON.parse(localStorage.getItem(storageKey)||'null');
-    if (!validSnapshot(old?.snapshot)) return fallback();
-    // Prefer the newer bundled version after an app update, while retaining newer offline data.
-    if (Date.parse(old.snapshot.attemptedAt) < Date.parse(seed.attemptedAt)) return fallback();
-    return {snapshot:old.snapshot, syncedAt:typeof old.syncedAt==='string'?old.syncedAt:''};
-  } catch { return fallback(); }
 }
 // Groups that share lectures form a stream; in the PDF each stream has its own page.
 function streams(table:Table) {
@@ -132,17 +117,6 @@ function GroupPicker({list, current, onPick}:{list:ReturnType<typeof streams>; c
     <div className="group-grid group-tiles">{stream.groups.map(name => <button key={name} aria-pressed={name===current} onClick={() => onPick(name)}>{name}</button>)}</div>
   </section>)}</>;
 }
-function loadGroup() { try { return localStorage.getItem(groupKey) || DEFAULT_GROUP; } catch { return DEFAULT_GROUP; } }
-function describeUpdate(entry:HistoryEntry, group:string) {
-  const list = entry.changes[group] || [];
-  if (!list.length) return entry.pdfChanged ? `ВМК обновил PDF (от ${entry.date}) — у группы ${group} ничего не поменялось.` : `На сайте ВМК новая дата расписания (${entry.date}), сам PDF не изменился.`;
-  return `ВМК обновил расписание (от ${entry.date}): `+list.slice(0,3).map(c=>`${shortDays[c.day]} ${c.start} ${c.title||''} — ${(c.details||[]).join('; ')}`).join(' · ')+(list.length>3?` и ещё ${list.length-3}`:'');
-}
-function persist(value:Saved) {
-  try { localStorage.setItem(storageKey,JSON.stringify(value)); }
-  catch { throw Error('Не удалось сохранить расписание на устройстве. Освободи место и повтори обновление.'); }
-}
-
 // "МГУ" theme: photo of the Main Building behind the header and the emblem as a watermark.
 function MsuDecor() {
   return <>
@@ -211,18 +185,18 @@ function LessonCard({lesson,date,today,clock,change,next,hw,absence,preferredTea
 }
 
 export default function Home() {
-  const [saved,setSaved] = useState<Saved>(initialState);
-  const current = useRef(saved);
   const [today,setToday] = useState(isoMoscow), [clock,setClock] = useState(clockMoscow);
+  const tick = useCallback(()=>{setClock(clockMoscow());setToday(isoMoscow());},[]);
+  useEffect(()=>{tick();const timer=setInterval(tick,15000);return()=>clearInterval(timer);},[tick]);
+  const {saved,busy,online,message,setMessage,syncError,offlineReady,pdfUrl,pdfError,refresh} = useScheduleSync(tick);
   // null = follow the current time (today, or the next teaching day once today's classes are over).
   const [pinned,setPinned] = useState<string|null>(null);
   const [tab,setTab] = useState<'schedule'|'calendar'|'session'|'info'|'map'>('schedule'), [mapFrom,setMapFrom] = useState<Section>('schedule'), [mapTarget,setMapTarget] = useState<{to:string; from:string|null; n:number}|null>(null);
-  const [view,setView] = useState('day'), [busy,setBusy] = useState(false), [online,setOnline] = useState(navigator.onLine);
-  const [message,setMessage] = useState(''), [syncError,setSyncError] = useState(''), [offlineReady,setOfflineReady] = useState(false);
+  const [view,setView] = useState('day');
   const [changesOpen,setChangesOpen] = useState(false);
   useEffect(()=>{const open=()=>setChangesOpen(true);window.addEventListener('vmk-open-changes',open);return()=>window.removeEventListener('vmk-open-changes',open);},[]);
-  const [statusOpen,setStatusOpen] = useState(false), [pdfUrl,setPdfUrl] = useState(''), [pdfOpen,setPdfOpen] = useState(false), [pdfError,setPdfError] = useState('');
-  const checking = useRef(false), lastAttempt = useRef(0), scheduleArea = useRef<HTMLElement>(null);
+  const [statusOpen,setStatusOpen] = useState(false), [pdfOpen,setPdfOpen] = useState(false);
+  const scheduleArea = useRef<HTMLElement>(null);
   // The first visit opens the group window by itself (onboarding.tsx); until a group is picked it cannot be closed.
   const [onboarding,setOnboarding] = useState(needsOnboarding);
   const [group,setGroupState] = useState(loadGroup), [groupsOpen,setGroupsOpen] = useState(onboarding);
@@ -238,13 +212,15 @@ export default function Home() {
   const officialWinter = [faculty.session,...faculty.archive].find(s=>isCurrent(s,data.year) && s?.season==='winter');
   const groupCredits = announcedCredits(groupName,data.year,officialWinter?.credits[groupName]);
   const history = saved.snapshot.history;
+  const updatedPdfs = useMemo(()=>pdfsAfter(history,asset('latest.pdf')), [history]);
+
   // Latest version of every class changed by a VMK update within the last week.
   const [seen,setSeen] = useState(loadSeen);
   // Updates of the last week that were not hidden: their classes are marked, and a banner names them.
   const unseen = history.filter(h=>Date.now()-Date.parse(h.detectedAt)<RECENT && (!seen || Date.parse(h.detectedAt)>Date.parse(seen)));
   const recent = unseen.flatMap(h=>h.changes[groupName]||[]);
-  function hideChanges(){const at=history[0]?.detectedAt||'';setSeen(at);try{localStorage.setItem(seenKey,at);}catch{}}
-  function showChanges(){setSeen('');try{localStorage.removeItem(seenKey);}catch{}}
+  function hideChanges(){const at=history[0]?.detectedAt||'';setSeen(at);writeStorage(storageKeys.seenChanges,at);}
+  function showChanges(){setSeen('');writeStorage(storageKeys.seenChanges,null);}
   const changeFor = (id:string) => recent.find(c=>c.id===id);
   const subgroups=useSubgroups(data.lessons,groupName);
   const homework=useHomework(groupName,(date)=>{setView('day');go(date);});
@@ -253,7 +229,7 @@ export default function Home() {
   // Search looks at the current teaching week; on Sunday that is the coming one.
   const searchWeek=Array.from({length:6},(_,i)=>addDays(today,i-weekday(today)+(weekday(today)===6?7:0)));
   const search=useSearch({table,term:faculty.term,dates:searchWeek,today,clock,group:groupName,room:(name,date,start)=><LessonAt.Provider value={{date,start}}><Room room={name}/></LessonAt.Provider>});
-  function setGroup(name:string){setGroupState(name);setGroupsOpen(false);setMessage('');try{localStorage.setItem(groupKey,name);}catch{}if(onboarding){markOnboarded();setOnboarding(false);}}
+  function setGroup(name:string){setGroupState(name);setGroupsOpen(false);setMessage('');writeStorage(storageKeys.group,name);if(onboarding){markOnboarded();setOnboarding(false);}}
   const focus = focusDate(data,today,clock) as string;
   const selected = pinned ?? focus;
   const monday = addDays(selected,-weekday(selected));
@@ -266,7 +242,7 @@ export default function Home() {
   const ongoing = todayLessons.find(l=>clock>=l.start && clock<l.end);
   const ongoingLeft = ongoing ? minutes(ongoing.end)-minutes(clock) : 0;
   const fiit = Number(groupName)>=140, parity = fiit ? weekOf(faculty.term,selected)?.odd : undefined;
-  const [readNotices,setReadNotices] = useState<string[]>(()=>{try{return JSON.parse(localStorage.getItem(noticeKey)||'[]');}catch{return [];}});
+  const [readNotices,setReadNotices] = useState<string[]>(loadNotices);
   const freshNotices = faculty.notices.filter(n=>!readNotices.includes(n));
   const [statsOpen,setStatsOpen] = useState(false), [moreOpen,setMoreOpen] = useState(false);
   const [contactsOpen,setContactsOpen] = useState(false), [shared,setShared] = useState('');
@@ -284,7 +260,7 @@ export default function Home() {
     <strong>{glance.kind==='before' ? 'до первой пары' : 'до следующей пары'}</strong>
     <span>{`· ${glance.detail.split(' · ')[0]}`}</span>
   </section> : null;
-  function dismissNotices(){const next=[...readNotices,...freshNotices].slice(-30);setReadNotices(next);try{localStorage.setItem(noticeKey,JSON.stringify(next));}catch{}}
+  function dismissNotices(){const next=[...readNotices,...freshNotices].slice(-30);setReadNotices(next);writeStorage(storageKeys.notices,JSON.stringify(next));}
   async function shareGroup(){
     const url=location.origin+import.meta.env.BASE_URL+'?g='+groupName;
     try{
@@ -332,89 +308,6 @@ export default function Home() {
     const odd = fiit ? weekOf(faculty.term,d)?.odd : undefined;
     return <>{formatDate(d)} · {lessonCount(list.length).toLowerCase()}{first && ` · ${first}–${last}`}{odd!=null && ` · ${odd?'нечётная':'чётная'}`}</>;
   }
-
-  async function savePdf(hash:string) {
-    if (!('caches' in window)) throw Error('Сохранение PDF недоступно в этом браузере.');
-    const cache = await caches.open(dataCache);
-    const key = pdfKey(hash);
-    if (!await cache.match(key)) {
-      const response = await fetch(asset('latest.pdf')+'?v='+hash,{cache:'no-store',signal:AbortSignal.timeout(45000)});
-      if (!response.ok) throw Error('PDF пока недоступен. Пары уже сохранены.');
-      if (Number(response.headers.get('content-length'))>8_000_000) throw Error('PDF слишком большой.');
-      const bytes = await response.arrayBuffer();
-      if (bytes.byteLength>8_000_000) throw Error('PDF слишком большой.');
-      const actual = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).map(b=>b.toString(16).padStart(2,'0')).join('');
-      if (actual!==hash) throw Error('PDF ещё публикуется. Пары уже сохранены; PDF загрузится при следующем обновлении.');
-      await cache.put(key,new Response(bytes,{headers:{'Content-Type':'application/pdf'}}));
-    }
-    setPdfUrl(key); setPdfError('');
-    for (const request of await cache.keys()) if (new URL(request.url).pathname!==key) await cache.delete(request);
-  }
-
-  async function refresh(manual=false) {
-    if (checking.current || (!manual && Date.now()-lastAttempt.current<5*60*1000)) return;
-    if (!navigator.onLine) {setOnline(false); return;}
-    checking.current=true; lastAttempt.current=Date.now(); setBusy(true); setSyncError(''); setMessage('');
-    try {
-      const response = await fetch(asset('source.json')+'?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(20000)});
-      if (!response.ok) throw Error('Сервер обновлений недоступен. Показано сохранённое расписание.');
-      const snapshot = await response.json() as Snapshot;
-      if (!validSnapshot(snapshot)) throw Error('Не удалось проверить полученное расписание. Предыдущая версия оставлена.');
-      const before = current.current;
-      if (Date.parse(snapshot.attemptedAt)<Date.parse(before.snapshot.attemptedAt)) throw Error('Сервер вернул старую копию. Повтори обновление позже.');
-      const next:Saved = {snapshot,syncedAt:new Date().toISOString()};
-      persist(next);
-      current.current=next; setSaved(next);
-      if (before.snapshot.hash!==snapshot.hash) setPdfUrl('');
-      // Everything VMK published since this device last synced, described for the chosen group.
-      const fresh = snapshot.history.filter(h=>Date.parse(h.detectedAt)>Date.parse(before.snapshot.attemptedAt));
-      const name = String(groupSchedule(snapshot.schedule,loadGroup()).group);
-      if (fresh.length) setMessage(describeUpdate(fresh[0],name));
-      else if (manual) setMessage('Изменений нет');
-      try { await savePdf(snapshot.hash); }
-      catch (error) { setPdfError(error instanceof Error?error.message:'Не удалось сохранить PDF. Пары сохранены.'); }
-    } catch (error) { setSyncError(error instanceof Error?error.message:'Не удалось получить обновления. Сохранённая версия оставлена.'); }
-    finally { checking.current=false; setBusy(false); }
-  }
-
-  useEffect(()=>{
-    let disposed=false;
-    const tick=()=>{setClock(clockMoscow());setToday(isoMoscow());};
-    tick(); const timer=setInterval(tick,15000);
-    const syncTimer=setInterval(()=>{if(document.visibilityState==='visible')void refresh();},5*60*1000);
-    const onOnline=()=>{setOnline(true);lastAttempt.current=0;void refresh();};
-    const onOffline=()=>setOnline(false);
-    // The saved app opens at once from the phone (sw.js), so a new version of the site arrives in the background.
-    // It is never announced: if the user has not touched anything since opening or returning to the app, the page
-    // reloads at once; otherwise it reloads the next time the app goes to the background, when nobody sees it.
-    let touched=false, stale=false, registration:ServiceWorkerRegistration|null=null;
-    const onTouch=()=>{touched=true;};
-    window.addEventListener('pointerdown',onTouch,{passive:true});window.addEventListener('keydown',onTouch);
-    const hadController=!!navigator.serviceWorker?.controller;
-    const onNewVersion=async()=>{
-      // The page itself may already be the new version (it opens from the network first, sw.js): then nothing to do.
-      if(!hadController || !await isOutdated())return;
-      const busy=!!document.querySelector('[data-slot=dialog-content]') || document.activeElement?.matches('input,textarea');
-      if(!touched && !busy) location.reload(); else stale=true;
-    };
-    navigator.serviceWorker?.addEventListener('controllerchange',onNewVersion);
-    const onVisible=()=>{if(document.visibilityState==='hidden'&&stale&&!document.activeElement?.matches('input,textarea')){location.reload();return;}if(document.visibilityState==='visible'){touched=false;tick();void refresh();void registration?.update().catch(()=>{});}};
-    window.addEventListener('online',onOnline);window.addEventListener('offline',onOffline);document.addEventListener('visibilitychange',onVisible);
-    async function prepareOffline() {
-      try {
-        persist(current.current);
-        if (!('serviceWorker' in navigator)) throw Error('Офлайн-доступ не поддерживается браузером.');
-        registration=await navigator.serviceWorker.register(asset('sw.js'),{scope:import.meta.env.BASE_URL,updateViaCache:'none'});
-        await navigator.serviceWorker.ready;
-        if (!disposed) setOfflineReady(!!await caches.match(asset('offline-ready')));
-        void registration?.update().catch(()=>{});
-        if (await (await caches.open(dataCache)).match(pdfKey(current.current.snapshot.hash))) setPdfUrl(pdfKey(current.current.snapshot.hash));
-      } catch { if(!disposed)setSyncError('Не удалось подготовить доступ без сети. Подключись к интернету и открой сайт ещё раз.'); }
-    }
-    void prepareOffline(); void refresh();
-    return()=>{disposed=true;navigator.serviceWorker?.removeEventListener('controllerchange',onNewVersion);window.removeEventListener('pointerdown',onTouch);window.removeEventListener('keydown',onTouch);clearInterval(timer);clearInterval(syncTimer);window.removeEventListener('online',onOnline);window.removeEventListener('offline',onOffline);document.removeEventListener('visibilitychange',onVisible);};
-  // Initialization happens before the first update; refs always hold the last saved version.
-  },[]);
 
   useEffect(()=>{
     const onKey=(event:KeyboardEvent)=>{
@@ -535,7 +428,6 @@ export default function Home() {
     </section>;
   }
 
-
   return <OpenRoom.Provider value={openRoom}><OpenTeacher.Provider value={teacherCard.open}><Wallpaper/><div className="shell" data-pane={paneDir}>
     <MsuDecor/>
     <header className="topbar">
@@ -555,17 +447,17 @@ export default function Home() {
 
     <SectionTabs value={tab==='map' ? mapFrom : tab} onChange={switchTab}/>
 
-    {tab==='map' ? <Suspense fallback={<p className="personal-hint">Загружаем карту…</p>}><button className="map-back" onClick={()=>{setTab(mapFrom);scrollTo({top:0});}}><ChevronLeft size={18}/>{mapFrom==='calendar'?'Календарь':mapFrom==='session'?'Сессия':mapFrom==='info'?'Полезное':'Расписание'}</button><CampusMap target={mapTarget?.to ?? null} fromHint={mapTarget?.from ?? null} key={mapTarget?.n ?? 0}>
+    {tab==='map' ? <><button className="map-back" onClick={()=>{setTab(mapFrom);scrollTo({top:0});}}><ChevronLeft size={18}/>{mapFrom==='calendar'?'Календарь':mapFrom==='session'?'Сессия':mapFrom==='info'?'Полезное':'Расписание'}</button><Deferred fallback={<p className="personal-hint">Загружаем карту…</p>}><CampusMap target={mapTarget?.to ?? null} fromHint={mapTarget?.from ?? null} key={mapTarget?.n ?? 0}>
       {nextLesson && <button onClick={()=>openRoom(roomFor(nextLesson,subgroups.selected),today,nextLesson.start)}>К паре {nextLesson.start}: {roomFor(nextLesson,subgroups.selected)}</button>}
-    </CampusMap></Suspense> : tab==='calendar' ? <main className="session-main pane" key="calendar">
-      <TermCalendar term={faculty.term} sessions={[faculty.session, ...faculty.archive].filter((s):s is Session=>!!s)} group={groupName} today={today} academicYear={data.year}
-        classesOn={date=>lessonsOn(data,date).length} dataKey={saved.snapshot.attemptedAt+groupName} openDay={date=>{setView('day');go(date);setTab('schedule');scrollTo({top:0});}}/>
+    </CampusMap></Deferred></> : tab==='calendar' ? <main className="session-main pane" key="calendar">
+      <Deferred fallback={<p role="status">Загружаем календарь…</p>}><TermCalendar term={faculty.term} sessions={[faculty.session, ...faculty.archive].filter((s):s is Session=>!!s)} group={groupName} today={today} academicYear={data.year}
+        classesOn={date=>lessonsOn(data,date).length} dataKey={saved.snapshot.attemptedAt+groupName} openDay={date=>{setView('day');go(date);setTab('schedule');scrollTo({top:0});}}/></Deferred>
       <button className="changes-button stats-open" onClick={()=>setStatsOpen(true)}><CalendarRange size={17}/><span><b>Сколько пар</b><small>по предметам и в сравнении с другими группами</small></span><ChevronRight size={18}/></button>
     </main> : tab==='info' ? <main className="session-main pane" key="info">
-      <UsefulView table={table} group={groupName} streams={streamList.map(s=>({title:s.title, groups:s.groups}))}/>
+      <Deferred fallback={<p role="status">Загружаем материалы…</p>}><UsefulView table={table} group={groupName} streams={streamList.map(s=>({title:s.title, groups:s.groups}))}/></Deferred>
     </main> : tab==='session' ? <main className="session-main pane" key="session">
-      <SessionView session={faculty.session} archive={faculty.archive} lecturers={lecturers} subjects={[...new Set(data.lessons.map(l=>cleanTitle(l)))]} group={groupName} today={today} academicYear={data.year} classesEnd={termEnd(faculty.term)}
-        room={(name,date,start)=><LessonAt.Provider value={{date,start}}><Room room={name}/></LessonAt.Provider>} teacher={name=><TeacherName name={name}/>}/>
+      <Deferred fallback={<p role="status">Загружаем сессию…</p>}><SessionView session={faculty.session} archive={faculty.archive} lecturers={lecturers} subjects={[...new Set(data.lessons.map(l=>cleanTitle(l)))]} group={groupName} today={today} academicYear={data.year} classesEnd={termEnd(faculty.term)}
+        room={(name,date,start)=><LessonAt.Provider value={{date,start}}><Room room={name}/></LessonAt.Provider>} teacher={name=><TeacherName name={name}/>}/></Deferred>
     </main> : <>
     <div className={`heading ${view}`}>
       <div className="heading-text">
@@ -656,11 +548,11 @@ export default function Home() {
       {checks.length>0 && <div className="status-error check-list"><b>Стоит сверить с PDF</b>{checks.map(w=><p key={w.id+w.text}>{w.day>=0 ? `${dayNames[w.day]}, ${w.start} · ${w.title}: ` : ''}{w.text}</p>)}</div>}
       <button className="save-task" onClick={()=>refresh(true)} disabled={busy || !online}><RefreshCw size={15} className={busy?'spin':''}/> {busy?'Обновляем…':'Обновить'}</button>
       {history.length>0 && <button className="changes-button" onClick={()=>{setStatusOpen(false);setChangesOpen(true);}}><History size={17}/><span><b>Изменения расписания</b><small>последнее — от {history[0].date}, по всем группам</small></span><ChevronRight size={18}/></button>}
-      <div className="source-links"><a href="https://cs.msu.ru/studies/schedule" target="_blank" rel="noreferrer">Сайт ВМК<ArrowUpRight size={14}/></a><a href={`https://github.com/${import.meta.env.VITE_REPO || 'mgucs/vmk-schedule'}/actions/workflows/pages.yml`} target="_blank" rel="noreferrer">История проверок<ArrowUpRight size={14}/></a></div>
+      <div className="source-links"><a href="https://cs.msu.ru/studies/schedule" target="_blank" rel="noreferrer">Сайт ВМК<ArrowUpRight size={14}/></a><a href={`https://github.com/${import.meta.env.VITE_REPO || 'mgucs/vmk-114-schedule'}/actions/workflows/pages.yml`} target="_blank" rel="noreferrer">История проверок<ArrowUpRight size={14}/></a></div>
     </DialogContent></Dialog>
-    <StatsDialog open={statsOpen} onOpenChange={setStatsOpen} table={table} term={faculty.term} group={groupName} today={today} clock={clock}
-      streams={streamList.map(s=>({title:s.title, groups:s.groups}))}/>
-    {pdfOpen && pdfUrl && <PdfViewer url={pdfUrl} onClose={closePdf}/>}
+    {statsOpen && <Deferred onClose={()=>setStatsOpen(false)}><StatsDialog open={statsOpen} onOpenChange={setStatsOpen} table={table} term={faculty.term} group={groupName} today={today} clock={clock}
+      streams={streamList.map(s=>({title:s.title, groups:s.groups}))}/></Deferred>}
+    {pdfOpen && pdfUrl && <Deferred onClose={closePdf} fallback={<p role="status">Загружаем PDF…</p>}><PdfViewer url={pdfUrl} onClose={closePdf}/></Deferred>}
     {homework.dialogs}
     {subgroups.dialog}
     {calendar.dialog}
@@ -687,6 +579,7 @@ export default function Home() {
         {history.length>0 && <button className={Date.now()-Date.parse(history[0].detectedAt)<RECENT?'fresh-changes':''} onClick={()=>setChangesOpen(true)}>Изменения расписания</button>}
         <button onClick={()=>setStatsOpen(true)}>Сколько пар · {weekCount} в неделю</button>
         {subgroups.button}
+        {homework.listButton}
         {calendar.button}
         {pdfUrl && <button onClick={()=>setPdfOpen(true)}>PDF расписания</button>}
         {faculty.contacts && <button onClick={()=>setContactsOpen(true)}>Учебная часть</button>}
@@ -700,7 +593,7 @@ export default function Home() {
     </DialogContent></Dialog>
     <Dialog open={changesOpen} onOpenChange={setChangesOpen}><DialogContent className="changes-dialog wide"><DialogTitle>Изменения расписания</DialogTitle><DialogDescription>Что ВМК поменял в каждой новой версии PDF: было → стало. Сначала твоя группа, остальные — кнопками.</DialogDescription>
       {history.length ? history.map((entry,i)=><UpdateEntry key={entry.detectedAt} open={i===0} entry={entry} group={groupName} all={Object.keys(table.groups)}
-        pdf={entry.pdfChanged ? (i===0 ? 'latest.pdf' : history.slice(0,i).reverse().find(h=>h.pdfChanged)?.previousPdf) : undefined}/>)
+        pdf={updatedPdfs[i]}/>)
         : <p className="personal-hint">С момента запуска проверки ВМК расписание не менял. Сейчас на сайте версия от {data.sourceDate}.</p>}
       {history.length>0 && (recent.length>0
         ? <button className="changes-button" onClick={()=>{hideChanges();setChangesOpen(false);}}><X size={17}/><span><b>Убрать отметки из расписания</b><small>карточки пар и баннер станут обычными; история останется здесь</small></span></button>

@@ -1,9 +1,10 @@
+import {inlineStorageKeys} from './lib/storage.mjs';
 import {defineConfig, type Plugin} from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 
-// The timetable is bundled as the first-open fallback (page.tsx, seed). The server rebuilds the site every 15 minutes
+// The timetable is bundled as the first-open fallback (use-schedule-sync.ts, seed). The server rebuilds the site every 15 minutes
 // and each check stamps new times into source.json: bundled as is, every rebuild was a "new version" of the app,
 // and phones re-downloaded the whole app in the background and showed «Сайт обновился». The bundled copy keeps only
 // what changes with the timetable itself (stamped with the time the timetable last changed); the fresh check
@@ -37,7 +38,7 @@ function appDate() {
 export default defineConfig({
   base: process.env.VITE_BASE || '/',
   define: {__APP_DATE__: JSON.stringify(appDate())},
-  plugins: [stableSeed(), react()],
+  plugins: [stableSeed(), {name:'vmk-storage', transformIndexHtml:inlineStorageKeys}, react()],
   resolve: {alias: {'@': path.resolve(__dirname)}},
-  build: {outDir: 'dist'},
+  build: {outDir: 'dist', manifest:true},
 });

@@ -1,26 +1,8 @@
 import assert from 'node:assert/strict';
-import {createServer} from 'node:http';
-import {readFile} from 'node:fs/promises';
-import path from 'node:path';
-import {chromium} from 'playwright-core';
+import {setup} from './browser-config.mjs';
 
-// Run after VITE_BASE=/vmk-schedule/ npm run build. Uses the installed Edge by default.
-const root=path.resolve('dist'), prefix='/vmk-schedule/';
-const types={'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.glb':'model/gltf-binary'};
-const server=createServer(async(req,res)=>{
-  try {
-    const name=new URL(req.url,'http://localhost').pathname;
-    if(!name.startsWith(prefix))throw Error('scope');
-    const file=path.resolve(root,name.slice(prefix.length)||'index.html');
-    if(!file.startsWith(root+path.sep))throw Error('path');
-    res.setHeader('Content-Type',types[path.extname(file)]||'application/octet-stream');
-    res.end(await readFile(file));
-  }catch{res.writeHead(404);res.end();}
-});
-await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-let browser;
+const {browser,base}=await setup();
 try {
-  browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true});
   const context=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
   await context.addInitScript(()=>{
     localStorage.setItem('vmk-group','114');localStorage.setItem('vmk-onboarded','1');
@@ -28,8 +10,9 @@ try {
   });
   const page=await context.newPage(), errors=[];
   page.on('pageerror',error=>errors.push(error.message));
+  page.setDefaultTimeout(7500);
   await page.clock.install({time:new Date('2026-09-25T06:10:00Z')});
-  await page.goto(`http://127.0.0.1:${server.address().port}${prefix}`);
+  await page.goto(base);
   const selected=()=>page.locator('.day-button[aria-pressed=true]').getAttribute('data-date');
   const expectDate=async date=>{await page.waitForFunction(d=>document.querySelector('.day-button[aria-pressed=true]')?.dataset.date===d,date);};
   const arrow=async key=>{
@@ -90,6 +73,4 @@ try {
   assert.equal(await page.locator('.pager .slide.current .week-day[aria-label="25 сентября"] .week-rows li.done').count(),1);
   assert.deepEqual(errors,[]);
   console.log('PASS editable fields, modified keys, live clock and week cache; no browser exceptions');
-} finally {
-  await browser?.close();await new Promise(resolve=>server.close(resolve));
-}
+} finally {await browser.close();}

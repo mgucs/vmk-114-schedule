@@ -41,3 +41,9 @@ test('most groups misread is a failed read, not a set of rescued groups', () => 
   const broken = page(Object.fromEntries(['101','102','103'].map(g => [g, [0,1,2,3,4].map(d => lesson(d, '08:45'))])));
   assert.throws(() => guardGroups(broken, {groups:page()}), /большинства групп/);
 });
+
+test('a PDF reduced to a single intact column cannot replace an entire course', () => {
+  const before = {groups:page()};
+  assert.throws(() => guardGroups({'101':before.groups['101']}, before), /большинства групп/);
+  assert.throws(() => guardGroups({}, before), /большинства групп/);
+});

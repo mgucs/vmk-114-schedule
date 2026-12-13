@@ -1,22 +1,20 @@
+import {readSubgroups,writeSubgroups} from '../lib/storage.mjs';
 import {useEffect,useState} from 'react';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from './ui/dialog';
 import {cleanTitle,teacherRows} from '../lib/schedule-model.mjs';
 
-// Group 114 keeps its original key so earlier choices survive.
-const keyFor=(group:string)=>group==='114'?'vmk114-subgroups-v1':`vmk-subgroups-${group}`;
 type Selection=Record<string,string>;
-function load(storageKey:string):Selection {
+function load(group:string):Selection {
   try {
-    const value=JSON.parse(localStorage.getItem(storageKey)||'{}');
+    const value=JSON.parse(readSubgroups(group)||'{}');
     return value && typeof value==='object' && !Array.isArray(value)
       ? Object.fromEntries(Object.entries(value).filter(([key,name])=>key.length<200 && typeof name==='string' && name.length<200)) as Selection : {};
   } catch {return {};}
 }
 
 export function useSubgroups(lessons:{title:string;detail:string}[],group:string) {
-  const storageKey=keyFor(group);
-  const [selected,setSelected]=useState<Selection>(()=>load(storageKey));
-  useEffect(()=>setSelected(load(storageKey)),[storageKey]);
+  const [selected,setSelected]=useState<Selection>(()=>load(group));
+  useEffect(()=>setSelected(load(group)),[group]);
   const [draft,setDraft]=useState<Selection>({});
   const [open,setOpen]=useState(false),[error,setError]=useState('');
   const subjects=new Map<string,Set<string>>();
@@ -27,7 +25,7 @@ export function useSubgroups(lessons:{title:string;detail:string}[],group:string
     const names=subjects.get(title)||new Set<string>();
     rows.forEach(row=>names.add(row.teacher));subjects.set(title,names);
   }
-  function store(value:Selection){try{localStorage.setItem(storageKey,JSON.stringify(value));setSelected(value);return true;}catch{return false;}}
+  function store(value:Selection){if(!writeSubgroups(group,JSON.stringify(value)))return false;setSelected(value);return true;}
   function save(){
     if(store(draft)){setOpen(false);setError('');}
     else setError('Не удалось сохранить выбор на устройстве. Попробуй ещё раз.');

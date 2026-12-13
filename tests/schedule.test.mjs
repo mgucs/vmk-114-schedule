@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import * as pdfjs from '../public/vendor/pdf.mjs';
 import {parseAll,parseSchedule,isActive} from '../public/parser.mjs';
 import {checkSource,readMetadata} from '../scripts/source-check.mjs';
-import {cleanTitle,diffSchedules,groupSchedule,teacherRows,validSchedule,validSnapshot,verification,STALE_AFTER} from '../lib/schedule-model.mjs';
+import {previousPdfPath,validHistory,cleanTitle,diffSchedules,groupSchedule,teacherRows,validSchedule,validSnapshot,verification,STALE_AFTER} from '../lib/schedule-model.mjs';
 
 pdfjs.GlobalWorkerOptions.workerSrc=new URL('../public/vendor/pdf.worker.mjs',import.meta.url).href;
 const pdf=await readFile(new URL('./fixtures/schedule.pdf',import.meta.url));
@@ -146,4 +146,25 @@ test('01.10 PDF: «с 3 октября 9.00» is a first date and a start time; 
   const {groups}=await parse(await readFile(new URL('./fixtures/schedule-0110.pdf',import.meta.url)));
   const sat=groups['101'].lessons.filter(l=>l.day===5&&/государственности/.test(l.title));
   assert.deepEqual(sat.map(l=>[l.start,l.end,cleanTitle(l),l.rule]),[['09:00','10:20','Основы российской государственности',{from:'2026-10-03'}],['10:30','12:05','Основы российской государственности',{from:'2026-10-03'}]]);
+});
+
+test('course discovery tolerates a changed last group, keeps courses separate and rejects ambiguity',()=>{
+  const both=html.replace('101–121','101–120').replace('<h2>Магистратура',
+    '<a href="/sites/cmc/files/docs/two.pdf"><b>201</b>&nbsp;– 220, 241-242</a><h2>Магистратура');
+  assert.equal(readMetadata(both).url,readMetadata(html).url);
+  assert.equal(readMetadata(both,2).url,'https://cs.msu.ru/sites/cmc/files/docs/two.pdf');
+  assert.throws(()=>readMetadata(html,2));
+  assert.throws(()=>readMetadata(both.replace('201','101').replace('220','120')));
+  assert.throws(()=>readMetadata(both.replace('/sites/cmc/files/docs/two.pdf','https://example.com/two.pdf'),2));
+});
+
+test('PDF history accepts existing local archives and immutable commit links',()=>{
+  const entry={date:'03.12.2026',previousDate:null,detectedAt:now(),pdfChanged:true,changes:{}};
+  const old={...entry,previousPdf:'archive/schedule-01.12.2026-12345678.pdf'};
+  const current={...entry,previousRevision:'f'.repeat(40)};
+  assert(validHistory([current,old]));
+  assert.equal(previousPdfPath(old,'org/site','/site/'),'/site/'+old.previousPdf);
+  assert.equal(previousPdfPath(current,'org/site','/site/'),'https://raw.githubusercontent.com/org/site/'+current.previousRevision+'/public/latest.pdf');
+  assert(!validHistory([{...entry,previousRevision:'main'}]));
+  assert(!validHistory([{...entry,previousPdf:'https://example.com/a.pdf'}]));
 });

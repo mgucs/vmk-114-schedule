@@ -1,9 +1,10 @@
+import {readStorage, storageKeys, writeStorage} from '../lib/storage.mjs';
 import {useCallback, useEffect, useState} from 'react';
 import {ChevronRight} from 'lucide-react';
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from './ui/dialog';
 import {cleanTitle} from '../lib/schedule-model.mjs';
 
-const storageKey = 'vmk-absences-v1';
+const storageKey = storageKeys.absences;
 
 function loadAbsences(raw:string|null):Set<string> {
   try {
@@ -19,10 +20,7 @@ function toggleMark(previous:Set<string>, id:string) {
 }
 
 export function useAbsences() {
-  const [marked,setMarked] = useState(() => {
-    try { return loadAbsences(localStorage.getItem(storageKey)); }
-    catch { return new Set<string>(); }
-  });
+  const [marked,setMarked] = useState(() => loadAbsences(readStorage(storageKey)));
   useEffect(() => {
     const sync = (event:StorageEvent) => {
       if (event.key===storageKey || event.key===null) setMarked(loadAbsences(event.newValue));
@@ -31,11 +29,10 @@ export function useAbsences() {
     return () => window.removeEventListener('storage',sync);
   }, []);
   const toggle = useCallback((id:string) => {
-    try {
-      const next = toggleMark(loadAbsences(localStorage.getItem(storageKey)),id);
-      localStorage.setItem(storageKey, JSON.stringify([...next]));
+    const next = toggleMark(loadAbsences(readStorage(storageKey)),id);
+    if (writeStorage(storageKey,JSON.stringify([...next]))) {
       setMarked(next);
-    } catch {
+    } else {
       setMarked(previous=>toggleMark(previous,id));
     }
   }, []);

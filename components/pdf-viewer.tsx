@@ -8,17 +8,23 @@ export function PdfViewer({url, onClose}:{url:string; onClose:()=>void}) {
   const [zoom, setZoom] = useState(1), [error, setError] = useState(''), [loading, setLoading] = useState(true);
   useEffect(() => {
     let cancelled = false;
+    let loadingTask:{destroy:()=>Promise<void>}|undefined;
     (async () => {
       try {
         const base = import.meta.env.BASE_URL;
         const pdfjs = await import(/* @vite-ignore */ base + 'vendor/pdf.mjs');
         pdfjs.GlobalWorkerOptions.workerSrc = base + 'vendor/pdf.worker.mjs';
         const data = await (await fetch(url)).arrayBuffer();
-        const doc = await pdfjs.getDocument({data, isEvalSupported:false}).promise;
+        if (cancelled) return;
+        const task=pdfjs.getDocument({data, isEvalSupported:false});
+        loadingTask=task;
+        const doc = await task.promise;
+        if (cancelled) return;
         const box = pages.current!; box.replaceChildren();
         const width = box.clientWidth;
         for (let n = 1; n <= doc.numPages && !cancelled; n++) {
           const page = await doc.getPage(n), base1 = page.getViewport({scale:1});
+          if (cancelled) return;
           // Rendered sharp enough for 3× zoom on a retina screen.
           const scale = Math.min(4, width/base1.width*Math.min(3, devicePixelRatio)*1.6);
           const view = page.getViewport({scale});
@@ -32,7 +38,7 @@ export function PdfViewer({url, onClose}:{url:string; onClose:()=>void}) {
     })();
     const onKey = (e:KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     addEventListener('keydown', onKey);
-    return () => { cancelled = true; removeEventListener('keydown', onKey); };
+    return () => { cancelled = true; void loadingTask?.destroy().catch(()=>{}); removeEventListener('keydown', onKey); };
   }, [url, onClose]);
   // Rendered into <body> so no page styles can move it.
   return createPortal(<div className="pdf-viewer" role="dialog" aria-label="PDF расписания">

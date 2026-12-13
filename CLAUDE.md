@@ -79,12 +79,12 @@ Vite 8 + React 19 + TypeScript. Деплой — GitHub Pages: `.github/workflow
   будний день при занятом потоке или меньше 60% прежних занятий), остаётся её прежнее расписание и появляется
   предупреждение. Если подозрительно больше половины групп — ошибка. Вызывается из `scripts/source-check.mjs`.
 - `public/sw.js` — навигация сначала из сети (таймаут 2 с), precache по хешам из `precache.json`
-  (`scripts/after-build.mjs`); иконки в precache не входят. Плашки «сайт обновился» нет — пользователь
+  (`scripts/after-build.mjs`); иконки, модели, растровые планы, PDF.js и дополнительные разделы в precache не входят. Плашки «сайт обновился» нет — пользователь
   просил её убрать.
 - Иконки приложения: `public/icons/icon-{night,day,sunset,emblem,vmk}-*.png` и `public/manifest-{key}.webmanifest`.
   Скрипт в `index.html` подменяет manifest по `localStorage['vmk114-icon']`. Генерирует их `tools/qa/icons.mjs`.
 - Темы — CSS-переменные в `app/globals.css` (цвета) и `app/glass.css` (стиль «Стекло», фон и фото).
-  Список тем — `THEMES` в `components/personal.tsx`; тёмные темы дублируются в массиве в `index.html`.
+  Список тем — `THEMES` в `lib/appearance.ts`; тёмные темы дублируются в массиве в `index.html`.
 - Версия сайта (дата из `git log`) — внизу меню «Ещё».
 
 ## Проверка перед коммитом
@@ -93,6 +93,7 @@ Vite 8 + React 19 + TypeScript. Деплой — GitHub Pages: `.github/workflow
 npm run check     # TypeScript
 npm test          # node --test tests/*.test.mjs — только на замороженных данных из tests/fixtures
 npm run build
+npm run test:browser  # Edge, отдельная сборка с данными tests/fixtures
 ```
 
 Тесты **не должны** читать живые `public/source.json` / `initial.json`: упавший `npm test` в `pages.yml`
@@ -109,7 +110,6 @@ npm run build
 - `dock-check.mjs`, `dial-check.mjs`, `slider-check.mjs` — dock, рулетки оформления, ползунок «Фон».
 - `calendar-check.mjs` — открытие вкладки «Календарь», листание месяцев, выбор дня (кадры при CPU×6).
 - `icons.mjs preview|write` — иконки (фото берутся из `PHOTOS`, по умолчанию `C:/Users/a/Downloads/`).
-  `soften.mjs` — размытые копии фото МГУ (сейчас не используются).
 
 Снимки складывать в `tools/out/` (папка в `.gitignore`) или в scratchpad. Смотреть их глазами
 и сравнивать с прошлым видом до того, как говорить «готово».

@@ -1,11 +1,11 @@
 const CACHE='vmk114-shell-__BUILD_ID__';
 const DATA='vmk114-data-v1';
+const OPTIONAL='vmk114-optional-v1';
+const runtime=JSON.parse('__RUNTIME_ASSETS__');
 const scope=self.registration.scope;
 const inScope=url=>url.origin===self.location.origin&&url.pathname.startsWith(new URL(scope).pathname);
 const local=path=>new URL(path.replace(/^\//,''),scope).href;
-// precache.json maps every file of this version to a hash of its content. Files that did not change since a version
-// already on the phone are copied from that version's cache instead of downloaded: an update brings only what is
-// new (usually the app's scripts), not the floor models, photos and the PDF viewer again.
+// Reuse unchanged shell files. Floor models, plans and PDF.js are cached separately when requested.
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const listResponse=await fetch(local('precache.json'),{cache:'no-store'});
  if(!listResponse.ok)throw Error('Offline asset list unavailable');
@@ -32,6 +32,22 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
  for(const key of await caches.keys())if(key.startsWith('vmk114-shell-')&&key!==CACHE){const created=await (await caches.open(key)).match(local('cache-created'));old.push({key,at:created?Number(await created.text()):0});}
  old.sort((a,b)=>b.at-a.at);
  for(const {key} of old.slice(1))await caches.delete(key);
+ // Keep prior JS/CSS for open pages, and move previously downloaded large assets out of the old shell.
+ if(old[0]){
+  const previous=await caches.open(old[0].key),optional=await caches.open(OPTIONAL);
+  const previousList=await (await previous.match(local('precache.json')))?.json().catch(()=>({}));
+  for(const [path,hash] of Object.entries(runtime)){
+   const url=local(path), key=local(`${path}?asset=${hash}`);
+   const cached=await previous.match(url);
+   if(cached&&previousList?.[path]===hash){
+    try {await optional.put(key,cached);} catch { /* Optional data must not block activation. */ }
+   }
+   await previous.delete(url,{ignoreSearch:true});
+  }
+ }
+ const optional=await caches.open(OPTIONAL);
+ const keep=new Set(Object.entries(runtime).map(([path,hash])=>local(`${path}?asset=${hash}`)));
+ for(const request of await optional.keys())if(!keep.has(request.url))await optional.delete(request);
  await self.clients.claim();
 })()));
 self.addEventListener('fetch',event=>{
@@ -39,6 +55,19 @@ self.addEventListener('fetch',event=>{
  if(request.method!=='GET'||!inScope(url))return;
  if(url.pathname.endsWith('/source.json')||url.pathname.endsWith('/latest.pdf'))return;
  if(/\/saved-schedule-[a-f0-9]{64}\.pdf$/.test(url.pathname)){event.respondWith((async()=>await (await caches.open(DATA)).match(url.href)||new Response('PDF не сохранён',{status:404}))());return;}
+ const path=url.pathname.slice(new URL(scope).pathname.length), revision=Object.hasOwn(runtime,path)&&runtime[path];
+ if(revision && request.mode!=='navigate' && !request.headers.has('range')){
+  event.respondWith((async()=>{
+   const cache=await caches.open(OPTIONAL), key=local(`${path}?asset=${revision}`);
+   const cached=await cache.match(key);
+   if(cached)return cached;
+   const response=await fetch(key);
+   if(response.status===200&&!(response.headers.get('content-type')||'').includes('text/html')){
+    try { await cache.put(key,response.clone()); } catch { /* The map still works online if storage is full. */ }
+   }
+   return response;
+  })());return;
+ }
  // Opening the app asks the network for the page first, so a new version shows up on the first open after it was
  // published; if the network is slow (2 s) or absent, the saved page opens instead. Its scripts are hashed files:
  // the new page's ones come from the network, the saved page's ones from the cache.
@@ -53,5 +82,15 @@ self.addEventListener('fetch',event=>{
   })());return;
  }
  // A page in place of a file (a server's fallback to index.html) is never kept as that file.
- event.respondWith((async()=>{const cached=await caches.match(request);if(cached&&!(cached.headers.get('content-type')||'').includes('text/html'))return cached;const response=await fetch(request);if(response.ok&&!(response.headers.get('content-type')||'').includes('text/html')){const cache=await caches.open(CACHE);await cache.put(request,response.clone());}return response;})());
+ event.respondWith((async()=>{
+  const cache=await caches.open(CACHE);
+  // Only immutable Vite URLs may be reused from an older shell. Other paths can change in place.
+  const cached=await cache.match(request) || (path.startsWith('assets/') && await caches.match(request));
+  if(cached&&!(cached.headers.get('content-type')||'').includes('text/html'))return cached;
+  const response=await fetch(request);
+  if(response.status===200&&!(response.headers.get('content-type')||'').includes('text/html')){
+   try {await cache.put(request,response.clone());} catch { /* Quota failure should not hide a successful response. */ }
+  }
+  return response;
+ })());
 });

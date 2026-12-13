@@ -1,11 +1,22 @@
+import {previousPdfPath} from '../lib/schedule-model.mjs';
 import {useState} from 'react';
 import {ArrowRight, ArrowUpRight, Minus, Plus, RefreshCw} from 'lucide-react';
 
 export type Change = {id:string; day:number; start:string; title?:string; before?:string; after?:string; details?:string[]};
-export type HistoryEntry = {date:string; previousDate:string|null; detectedAt:string; pdfChanged:boolean; changes:Record<string,Change[]>; previousPdf?:string};
+export type HistoryEntry = {date:string; previousDate:string|null; detectedAt:string; pdfChanged:boolean; changes:Record<string,Change[]>; previousPdf?:string; previousRevision?:string};
 
 const days = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
-const asset = (path:string) => import.meta.env.BASE_URL + path.replace(/^\//,'');
+const previousPdf = (entry:HistoryEntry) => previousPdfPath(entry,import.meta.env.VITE_REPO || 'mgucs/vmk-114-schedule',import.meta.env.BASE_URL);
+// Date-only announcements leave the PDF unchanged.
+export function pdfsAfter(history:HistoryEntry[], latest:string) {
+  let after:string|undefined = latest;
+  return history.map(entry=>{
+    if (!entry.pdfChanged) return;
+    const url = after;
+    after = previousPdf(entry);
+    return url;
+  });
+}
 const stamp = (iso:string) => new Date(iso).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
 const plural = (n:number,f:[string,string,string]) => f[n%10===1&&n%100!==11?0:n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?1:2];
 
@@ -58,6 +69,7 @@ export function ChangeCard({change, groups, mine}:{change:Change; groups?:string
 
 // One VMK update: the chosen group by default; «Все группы» shows each distinct change once with the groups it concerns.
 export function UpdateEntry({entry, group, all, pdf, open}:{entry:HistoryEntry; group:string; all:string[]; pdf?:string; open:boolean}) {
+  const before = previousPdf(entry);
   const changed = Object.keys(entry.changes).filter(name => entry.changes[name].length).sort();
   const [view, setView] = useState<string>(changed.includes(group) || !changed.length ? group : 'all');
   const sortKey = (c:Change) => c.day*10000 + Number(c.start.replace(':',''));
@@ -77,9 +89,9 @@ export function UpdateEntry({entry, group, all, pdf, open}:{entry:HistoryEntry; 
         <h4>Расписание от {entry.date}</h4>
         <small>{entry.previousDate && entry.previousDate!==entry.date ? `было от ${entry.previousDate} · ` : ''}замечено {stamp(entry.detectedAt)}</small>
       </div>
-      {(entry.previousPdf || pdf) && <div className="update-pdfs">
-        {entry.previousPdf && <a href={asset(entry.previousPdf)} target="_blank" rel="noreferrer">PDF до<ArrowUpRight size={13}/></a>}
-        {pdf && <a href={asset(pdf)} target="_blank" rel="noreferrer">PDF после<ArrowUpRight size={13}/></a>}
+      {(before || pdf) && <div className="update-pdfs">
+        {before && <a href={before} target="_blank" rel="noreferrer">PDF до<ArrowUpRight size={13}/></a>}
+        {pdf && <a href={pdf} target="_blank" rel="noreferrer">PDF после<ArrowUpRight size={13}/></a>}
       </div>}
     </header>
     {!entry.pdfChanged ? <p className="personal-hint">На сайте ВМК сменилась только дата, сам PDF тот же — пары не менялись.</p> : !changed.length ? <p className="personal-hint">PDF обновлён, но ни у одной группы пары не поменялись.</p> : <>

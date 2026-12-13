@@ -1,3 +1,4 @@
+import {inlineStorageKeys} from '../lib/storage.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFile} from 'node:fs/promises';
@@ -5,7 +6,7 @@ import {liquidVars} from '../lib/liquid.mjs';
 
 // index.html repeats liquidVars so the saved level applies before the first paint: both must give the same values.
 test('the startup script in index.html matches lib/liquid.mjs', async () => {
-  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const html = inlineStorageKeys(await readFile(new URL('../index.html', import.meta.url), 'utf8'));
   const script = html.match(/var v=30;[\s\S]*?\}\)\(\);<\/script>/)[0].replace('})();</script>', '');
   for (const saved of ['0', '35', '50', '80', '100', null]) {
     const set = {};
@@ -32,7 +33,7 @@ test('effects level: device guess, measured step-down, manual choice', () => {
   assert.equal(initialTier('full', 'lite', {coarse:true}), 'full', 'a manual choice wins');
 });
 test('the startup script picks the same effects level as lib/glass-quality.mjs', async () => {
-  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const html = inlineStorageKeys(await readFile(new URL('../index.html', import.meta.url), 'utf8'));
   const script = html.match(/var g='balanced';[\s\S]*?dataset\.glass=g;/)[0];
   // A stored manual choice is ignored now (the level is always automatic).
   const cases = [[null, null, {cores:8, memory:8, coarse:true}], ['full', null, {cores:2, memory:2, coarse:true}], [null, 'lite', {cores:8, memory:8, coarse:true}], [null, null, {cores:8, memory:8, coarse:false}], [null, null, {cores:4, memory:8, coarse:false}]];

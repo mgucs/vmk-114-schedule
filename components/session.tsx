@@ -1,3 +1,4 @@
+import {isCurrent} from '@/lib/session-state';
 import {useState, type ReactNode} from 'react';
 import {ArrowUpRight} from 'lucide-react';
 import {ExamQuestions} from './exam-questions';
@@ -21,7 +22,7 @@ const cap = (s:string) => s[0].toUpperCase()+s.slice(1);
 type Item = {kind:'exam'|'credit'; date:string; time:string; room:string; subject:string; people:string[]};
 
 // Only a session of the current academic year is the real one; older ones are kept for comparison.
-export function isCurrent(session:Session|null|undefined, academicYear:number) { return !!session && session.year===academicYear; }
+
 
 type Props = {session:Session|null; archive:Session[]; lecturers?:Record<string,string>; subjects?:string[]; group:string; today:string; academicYear:number; classesEnd:string;
   room:(name:string, date:string, start:string)=>ReactNode; teacher:(name:string)=>ReactNode};
