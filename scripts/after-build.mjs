@@ -1,4 +1,4 @@
-import {announcedCredits} from '../lib/announced-credits.mjs';
+import {announcedSession} from '../lib/announced-credits.mjs';
 import {mkdir,readdir,readFile,unlink,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
@@ -20,13 +20,14 @@ for(const name of (await readdir(root)).filter(n=>/^manifest(-[a-z]+)?\.webmanif
 // calendar/<group>.ics: the phone's calendar subscribes to it (webcal://) and re-reads it, so VMK's changes reach the
 // calendar and its lock-screen widget by themselves. Built from the same source.json the site shows.
 const source=JSON.parse(await readFile(path.join(root,'source.json'),'utf8'));
-if(validTable(source.schedule)){
+for(const [i,snapshot] of [source,source.second].entries()){
+  if(!validTable(snapshot?.schedule,i+1))continue;
   await mkdir(path.join(root,'calendar'),{recursive:true});
   const term=validTerm(source.faculty?.term)?source.faculty.term:null;
-  const table=applyAnnouncedLessons(source.schedule);
-  const winter=[source.faculty?.session,...(source.faculty?.archive||[])].find(s=>s?.year===table.year && s.season==='winter');
+  const table=applyAnnouncedLessons(snapshot.schedule);
+  const winter=[snapshot.faculty?.session,...(snapshot.faculty?.archive||[])].find(s=>s?.year===table.year && s.season==='winter');
   for(const group of Object.keys(table.groups))
-    await writeFile(path.join(root,'calendar',group+'.ics'),calendarFile({...groupSchedule(table,group),term},{},new Date(),{events:eventsOf(group),credits:announcedCredits(group,table.year,winter?.credits[group]),feed:true}));
+    await writeFile(path.join(root,'calendar',group+'.ics'),calendarFile({...groupSchedule(table,group),term},{},new Date(),{events:eventsOf(group),credits:announcedSession(group,table.year,winter),feed:true}));
 }
 async function walk(dir){const found=[];for(const item of await readdir(dir,{withFileTypes:true})){const name=path.join(dir,item.name);if(item.isDirectory())found.push(...await walk(name));else found.push(path.relative(root,name).replaceAll('\\','/'));}return found;}
 // Vite's static dependency graph is the offline shell. Dynamic sections and their assets load on first use.

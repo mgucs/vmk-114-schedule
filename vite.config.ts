@@ -16,8 +16,10 @@ function stableSeed():Plugin {
     transform(code, id) {
       if (!id.replace(/\\/g, '/').endsWith('/public/source.json')) return null;
       const snapshot = JSON.parse(code);
-      const at = snapshot.schedule?.savedAt || snapshot.attemptedAt;
-      snapshot.attemptedAt = at; snapshot.checkedAt = at;
+      for (const course of [snapshot, snapshot.second]) if(course) {
+        const at = course.schedule?.savedAt || course.attemptedAt;
+        course.attemptedAt = at; course.checkedAt = at;
+      }
       if (snapshot.faculty) delete snapshot.faculty.checkedAt;
       return {code:JSON.stringify(snapshot), map:null};
     },

@@ -81,5 +81,23 @@ test('phone calendar has Moscow times, no guessed commission end and no leaks to
   assert(ics.includes('DTSTART;TZID=Europe/Moscow:20261223T140000\r\nDTEND;TZID=Europe/Moscow:20261223T160000'));
   const commission=ics.split('BEGIN:VEVENT').find(s=>s.includes('20261230T100000'));
   assert(commission.includes('П-14') && commission.includes('Комиссия') && !commission.includes('DTEND'));
-  assert(!file('113').includes('BEGIN:VEVENT'));
+  assert(!file('113').includes('20261230T100000'));
+});
+
+test('January timetable covers each first-year group, with the time overrides for FIIT and history',async()=>{
+  const {announcedSession}=await import('../lib/announced-credits.mjs');
+  const get=g=>announcedSession(String(g),2026).filter(e=>e.exam);
+  for (const g of [...Array.from({length:20},(_,i)=>101+i),141,142]){
+    const exams=get(g);
+    assert.equal(new Set(exams.map(e=>e.date)).size,g>=140?5:4);
+    assert(exams.every(e=>e.room && e.date.startsWith('2027-01-')));
+  }
+  assert.deepEqual(get(114).map(e=>[e.date,e.time,e.room]),[
+    ['2027-01-06','09:00','П-5'],['2027-01-12','09:00','П-6'],
+    ['2027-01-17','09:00','П-13'],['2027-01-22','10:00','780']]);
+  assert.deepEqual(get(141).map(e=>e.time),['10:00','10:00','10:00','10:00','09:00']);
+  assert.equal(get(142)[1].room,'506');
+  assert.equal(get(141)[1].room,'526б');
+  assert.deepEqual(get(201),[]);
+  assert.deepEqual(announcedSession('101',2026,{exams:{101:[{}]}}),[]);
 });

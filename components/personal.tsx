@@ -1,4 +1,4 @@
-import type {announcedCredits} from '../lib/announced-credits.mjs';
+import type {announcedSession} from '../lib/announced-credits.mjs';
 import React,{useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {CalendarPlus} from 'lucide-react';
 import {STYLES,THEMES} from '../lib/appearance';
@@ -102,7 +102,7 @@ function Dial({items,value,onPick,className,label}:{items:{key:string;title:stri
 // updates itself, and the calendar's lock-screen widget shows the next class; the file keeps the chosen subgroup.
 export function CalendarExport({schedule,subgroups,credits,setOpen}:Sheet & {
   schedule:{group:number;year:number;lessons:unknown[];term?:{end:string}[]|null};
-  subgroups:Record<string,string>; credits:ReturnType<typeof announcedCredits>;
+  subgroups:Record<string,string>; credits:ReturnType<typeof announcedSession>;
 }){
   const end=useMemo(()=>new Date((schedule.term?.at(-1)?.end||`${schedule.year}-12-31`)+'T12:00:00Z').toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'}),[schedule.term,schedule.year]);
   const [done,setDone]=useState(false);
@@ -117,7 +117,7 @@ export function CalendarExport({schedule,subgroups,credits,setOpen}:Sheet & {
   }
   const chosen=Object.values(subgroups).filter(Boolean).length;
   return <Dialog open onOpenChange={setOpen}><DialogContent className="changes-dialog"><DialogTitle>В календарь телефона</DialogTitle>
-      <DialogDescription>Все пары группы {schedule.group} до {end} — с аудиториями и преподавателями, без праздников; объявления без времени — на весь день.{credits.length>0 && ' Включены зачёты и комиссии группы.'}</DialogDescription>
+      <DialogDescription>Все пары группы {schedule.group} до {end} — с аудиториями и преподавателями, без праздников; объявления без времени — на весь день.{credits.length>0 && ' Включены объявленные события сессии.'}</DialogDescription>
       <ul className="calendar-notes">
         <li>Подписка обновляется сама, когда ВМК меняет расписание. {android?'Откроется Google Календарь — нажми «Добавить».':'Виджет «Календарь» на экране блокировки покажет следующую пару.'}</li>
         <li>В подписке все подгруппы. {chosen?'Файл учитывает твою подгруппу, но сам не обновляется.':'Файл — разовая копия, сам не обновляется.'}</li>

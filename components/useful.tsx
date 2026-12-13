@@ -259,14 +259,22 @@ export function UsefulView({table, group, streams}:{table:{groups:Record<string,
   const [term, setTerm] = useState<Term>(() => { const m = new Date().getMonth(); return m >= 1 && m <= 6 ? 2 : 1; });
   const [flow, setFlow] = useState<Flow>(own);
   const [mode, setMode] = useState<'subjects' | 'teachers'>('subjects');
+  const second=group.startsWith('2');
   const [drive, setDrive] = useState<Drive | null>(null), [closed, setClosed] = useState<Closed | null>(null), [failed, setFailed] = useState(false);
   useEffect(() => {
+    if(second)return;
     let live = true;
     const load = (name:string) => fetch(import.meta.env.BASE_URL + name).then(r => r.ok ? r.json() : Promise.reject());
     load('csdrive.json').then(d => { if (live) setDrive(d); }).catch(() => { if (live) setFailed(true); });
     load('scsd.json').then(d => { if (live) setClosed(d); }).catch(() => {});
     return () => { live = false; };
-  }, []);
+  }, [second]);
+  if(second) return <section className="useful">
+    <h1 className="session-title">Полезное</h1>
+    <p className="term-sub">Второй курс · группа {group}</p>
+    <div className="useful-actions"><Out href={DISK}>CSDrive</Out><Out href="https://cs.msu.ru/studies/schedule">Расписание ВМК</Out></div>
+    <TeacherView teachers={teachers} group={group} groupStream={streamOfGroup(group)} groupFlow={own} drive={{updatedAt:'',publicKey:'',folders:{}}}/>
+  </section>;
   // The semester's subjects, plus any the closed part has for this semester and stream (ФИИТ: дискретка в 1 семестре).
   const subjects = SUBJECTS.filter(s => s.terms.includes(term) || closedFor(closed, s, term, flow).length > 0);
   const t = TERMS[term];

@@ -1,4 +1,4 @@
-// Teachers of the first course matched to their pages in the VMK staff directory (cs.msu.ru/persons).
+// Teachers of both courses matched to their pages in the VMK staff directory (cs.msu.ru/persons).
 // Heavier than the timetable check, so it refreshes at most once a week (pass --force to run anyway).
 import {readFile, writeFile} from 'node:fs/promises';
 import {personKey} from '../lib/search.mjs';

@@ -1,5 +1,5 @@
-import {useEffect, useRef, useState} from 'react';
-import {DEFAULT_GROUP, groupSchedule, validSnapshot} from '@/lib/schedule-model.mjs';
+import {useEffect, useMemo, useRef, useState} from 'react';
+import {coursePdf, DEFAULT_GROUP, groupSchedule, validSnapshot} from '@/lib/schedule-model.mjs';
 import {readStorage, storageKeys, writeStorage} from '@/lib/storage.mjs';
 import type {HistoryEntry} from '@/components/changes';
 import type {Saved, Snapshot} from '@/lib/schedule-types';
@@ -19,7 +19,7 @@ function initialState():Saved {
     if (!validSnapshot(old?.snapshot)) return fallback();
     // Prefer the newer bundled version after an app update, while retaining newer offline data.
     if (Date.parse(old.snapshot.attemptedAt) < Date.parse(seed.attemptedAt)) return fallback();
-    return {snapshot:old.snapshot, syncedAt:typeof old.syncedAt==='string'?old.syncedAt:''};
+    return {snapshot:withSecond(old.snapshot,(seed as Snapshot).second), syncedAt:typeof old.syncedAt==='string'?old.syncedAt:''};
   } catch { return fallback(); }
 }
 function describeUpdate(entry:HistoryEntry, group:string) {
@@ -32,20 +32,32 @@ function persist(value:Saved) {
 }
 
 
-export function useScheduleSync(onVisibleTick:()=>void) {
+function withSecond(snapshot:Snapshot, fallback?:Snapshot) {
+  const second = snapshot.second;
+  if (second && validSnapshot(second,2) && second.schedule.year===snapshot.schedule.year) return snapshot;
+  return {...snapshot, second:fallback?.schedule.year===snapshot.schedule.year ? fallback : undefined};
+}
+
+export function useScheduleSync(onVisibleTick:()=>void,group:string) {
   const [saved,setSaved] = useState(initialState);
   const current = useRef(saved);
+  const firstTable = saved.snapshot.schedule, second = saved.snapshot.second;
+  const course = second && Object.hasOwn(second.schedule.groups,group) ? 2 : 1;
+  const active = useMemo(()=>course===2 && second
+    ? {...second,faculty:{term:saved.snapshot.faculty?.term}} : saved.snapshot,[saved.snapshot,course,second]);
+  const hash = active.hash;
   const [busy,setBusy] = useState(false), [online,setOnline] = useState(navigator.onLine);
   const [message,setMessage] = useState(''), [syncError,setSyncError] = useState(''), [offlineReady,setOfflineReady] = useState(false);
   const [pdfUrl,setPdfUrl] = useState(''), [pdfError,setPdfError] = useState('');
   const checking = useRef(false), lastAttempt = useRef(0);
 
-  async function savePdf(hash:string) {
+  const pendingPdf = useRef<{hash:string;request:Promise<string>} | null>(null);
+  async function savePdf(hash:string,course:number) {
     if (!('caches' in window)) throw Error('Сохранение PDF недоступно в этом браузере.');
     const cache = await caches.open(dataCache);
     const key = pdfKey(hash);
     if (!await cache.match(key)) {
-      const response = await fetch(asset('latest.pdf')+'?v='+hash,{cache:'no-store',signal:AbortSignal.timeout(45000)});
+      const response = await fetch(asset(coursePdf(course))+'?v='+hash,{cache:'no-store',signal:AbortSignal.timeout(45000)});
       if (!response.ok) throw Error('PDF пока недоступен. Пары уже сохранены.');
       if (Number(response.headers.get('content-length'))>8_000_000) throw Error('PDF слишком большой.');
       const bytes = await response.arrayBuffer();
@@ -54,9 +66,24 @@ export function useScheduleSync(onVisibleTick:()=>void) {
       if (actual!==hash) throw Error('PDF ещё публикуется. Пары уже сохранены; PDF загрузится при следующем обновлении.');
       await cache.put(key,new Response(bytes,{headers:{'Content-Type':'application/pdf'}}));
     }
-    setPdfUrl(key); setPdfError('');
-    for (const request of await cache.keys()) if (new URL(request.url).pathname!==key) await cache.delete(request);
+    return key;
   }
+
+  useEffect(()=>{
+    let cancelled=false;
+    setPdfError('');
+    if(pendingPdf.current?.hash!==hash) pendingPdf.current={hash,request:savePdf(hash,course)};
+    void pendingPdf.current.request.then(async key=>{
+      if(cancelled)return;
+      setPdfUrl(key);
+      const cache=await caches.open(dataCache);
+      const keep=[pdfKey(firstTable.hash),second && pdfKey(second.hash)];
+      for(const request of await cache.keys()) if(!cancelled && !keep.includes(new URL(request.url).pathname)) await cache.delete(request);
+    }).catch(error=>{
+      if(!cancelled && online) setPdfError(error instanceof Error?error.message:'Не удалось сохранить PDF. Пары сохранены.');
+    }).finally(()=>{if(pendingPdf.current?.hash===hash) pendingPdf.current=null;});
+    return ()=>{cancelled=true;};
+  },[hash,course,online,saved.syncedAt]);
 
   async function refresh(manual=false) {
     if (checking.current || (!manual && Date.now()-lastAttempt.current<5*60*1000)) return;
@@ -69,19 +96,17 @@ export function useScheduleSync(onVisibleTick:()=>void) {
       if (!validSnapshot(snapshot)) throw Error('Не удалось проверить полученное расписание. Предыдущая версия оставлена.');
       const before = current.current;
       if (Date.parse(snapshot.attemptedAt)<Date.parse(before.snapshot.attemptedAt)) throw Error('Сервер вернул старую копию. Повтори обновление позже.');
-      const next:Saved = {snapshot,syncedAt:new Date().toISOString()};
+      const next:Saved = {snapshot:withSecond(snapshot,before.snapshot.second),syncedAt:new Date().toISOString()};
       persist(next);
       current.current=next; setSaved(next);
-      if (before.snapshot.hash!==snapshot.hash) setPdfUrl('');
-      // Everything VMK published since this device last synced, described for the chosen group.
-      // A date-only entry can be newer than the bundled PDF and still be in the bundled history.
-      const fresh = snapshot.history.filter(h=>Date.parse(h.detectedAt)>Date.parse(before.snapshot.attemptedAt)
-        && !before.snapshot.history.some(old=>old.detectedAt===h.detectedAt));
-      const name = String(groupSchedule(snapshot.schedule,loadGroup()).group);
-      if (fresh.length) setMessage(describeUpdate(fresh[0],name));
+      const chosen=loadGroup();
+      const useSecond=next.snapshot.second && Object.hasOwn(next.snapshot.second.schedule.groups,chosen);
+      const updated=useSecond?next.snapshot.second!:next.snapshot;
+      const old=useSecond?before.snapshot.second:before.snapshot;
+      const fresh=updated.history.find(h=>!old || Date.parse(h.detectedAt)>Date.parse(old.attemptedAt)
+        && !old.history.some(prev=>prev.detectedAt===h.detectedAt));
+      if (fresh) setMessage(describeUpdate(fresh,String(groupSchedule(updated.schedule,chosen).group)));
       else if (manual) setMessage('Изменений нет');
-      try { await savePdf(snapshot.hash); }
-      catch (error) { setPdfError(error instanceof Error?error.message:'Не удалось сохранить PDF. Пары сохранены.'); }
     } catch (error) { setSyncError(error instanceof Error?error.message:'Не удалось получить обновления. Сохранённая версия оставлена.'); }
     finally { checking.current=false; setBusy(false); }
   }
@@ -116,8 +141,6 @@ export function useScheduleSync(onVisibleTick:()=>void) {
         await navigator.serviceWorker.ready;
         if (!disposed) setOfflineReady(!!await caches.match(asset('offline-ready')));
         void registration?.update().catch(()=>{});
-        const hash=current.current.snapshot.hash;
-        if (await (await caches.open(dataCache)).match(pdfKey(hash)) && !disposed && hash===current.current.snapshot.hash) setPdfUrl(pdfKey(hash));
       } catch { if(!disposed)setSyncError('Не удалось подготовить доступ без сети. Подключись к интернету и открой сайт ещё раз.'); }
     }
     void prepareOffline(); void refresh();
@@ -125,5 +148,5 @@ export function useScheduleSync(onVisibleTick:()=>void) {
   // Initialization happens before the first update; refs always hold the last saved version.
   },[]);
 
-  return {saved,busy,online,message,setMessage,syncError,offlineReady,pdfUrl,pdfError,refresh};
+  return {saved:{...saved,snapshot:active},firstTable,secondTable:second?.schedule,course,busy,online,message,setMessage,syncError,offlineReady,pdfUrl:pdfUrl===pdfKey(hash)?pdfUrl:'',pdfError,refresh};
 }

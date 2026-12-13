@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import * as pdfjs from '../public/vendor/pdf.mjs';
+import {parseAll} from '../public/parser.mjs';
+import {checkSource} from '../scripts/source-check.mjs';
+import {groupSchedule,validSnapshot,previousPdfPath,isFiit} from '../lib/schedule-model.mjs';
+import {calendarFile} from '../lib/calendar.mjs';
+
+test('Second course: independent source, PDF columns, ambiguous times and offline fallback',async()=>{
+  const html='Бакалавриат и интегрированные магистры Расписание обновлено 27.11.2026 <a href="/sites/cmc/files/first.pdf">101–120</a><a href="/sites/cmc/files/second.pdf">201–220</a>';
+  const bytes=await readFile(new URL('fixtures/course2-2711.pdf',import.meta.url));
+  const fetcher=async url=>new Response(url.endsWith('second.pdf')?bytes:html);
+  const {snapshot}=await checkSource({course:2,fetcher,parse:pdf=>parseAll(pdfjs,pdf,2)});
+  assert(validSnapshot(snapshot,2));
+  assert(!validSnapshot(snapshot));
+  assert.equal(isFiit('209'),false);
+  assert.equal(isFiit('241'),true);
+  const {groups}=snapshot.schedule;
+  assert.deepEqual(Object.keys(groups),[...Array.from({length:20},(_,i)=>201+i),241,242].map(String));
+  assert(groups[241].lessons.some(l=>l.room==='707,248-а' && l.title==='Офисные технологии'));
+  assert(groups[242].lessons.some(l=>l.sourceNote?.includes('14:00–15:35')));
+  assert.equal(groups[209].lessons.filter(l=>l.day===5 && l.start==='12:15').length,2);
+  const course=groupSchedule(snapshot.schedule,'220');
+  const unknown=course.lessons.find(l=>l.endUnknown);
+  assert.equal(unknown.start,'18:00');
+  const file=calendarFile({...course,lessons:[unknown]});
+  assert(file.includes('T180000'));
+  assert(!file.includes('DTEND'));
+  const failed=await checkSource({course:2,previous:snapshot,fetcher:async()=>new Response('',{status:503})});
+  assert.equal(failed.snapshot.status,'error');
+  assert.equal(failed.snapshot.schedule,snapshot.schedule);
+  assert(previousPdfPath({previousRevision:'abc'},'repo','/',2).endsWith('/abc/public/archive/course2.pdf'));
+});

@@ -593,6 +593,9 @@ html[data-style=glass] { background:var(--background); }
 [data-style=glass] :is(.dayhead-back,.view-toggle) { flex-shrink:0; height:30px; padding:0 12px; border:0; border-radius:999px; font-size:12.5px; font-weight:650; }
 [data-style=glass] .dayhead-back { background:var(--foreground); color:var(--background); visibility:hidden; }
 [data-style=glass] .dayhead-back[data-on] { visibility:visible; }
+[data-style=glass] .dayhead:has(.dayhead-back:not([data-on])) h1 { grid-column:1/3; }
+[data-style=glass] .dayhead-back { grid-area:1/2; }
+[data-style=glass] .view-toggle { grid-area:1/3; }
 [data-style=glass] .view-toggle { background:color-mix(in srgb,var(--foreground) 10%,transparent); color:var(--foreground); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--foreground) 12%,transparent); }
 :root[data-scheme=dark][data-style=glass] .dayhead { text-shadow:0 1px 14px rgb(0 0 0 / .5); }
 :root[data-scheme=dark][data-style=glass] .dayhead button { text-shadow:none; }
@@ -642,10 +645,11 @@ html[data-style=glass] { background:var(--background); }
 @media (hover:hover) { [data-style=glass] .header-actions .icon-button:hover { background:color-mix(in srgb,var(--foreground) 9%,transparent); } }
 
 /* Окно группы: текущая группа крупно, потоки — ряды кругов, как дни в полосе недели. */
-[data-style=glass] .groups-current { display:flex; align-items:center; gap:14px; margin:14px 0 6px; }
-[data-style=glass] .groups-current b { font-size:46px; font-weight:750; line-height:1; letter-spacing:-.05em; color:var(--g-accent); font-variant-numeric:tabular-nums; }
+[data-style=glass] .groups-sheet { gap:10px; }
+[data-style=glass] .groups-current { display:flex; align-items:center; gap:14px; margin:4px 0; }
+[data-style=glass] .groups-current b { font-size:34px; font-weight:750; line-height:1; letter-spacing:-.05em; color:var(--g-accent); font-variant-numeric:tabular-nums; }
 [data-style=glass] .groups-current span { color:var(--muted-foreground); font-size:13.5px; line-height:1.35; }
-[data-style=glass] .groups-sheet .stream { padding:16px 0 0; border:0; }
+[data-style=glass] .groups-sheet .stream { padding:6px 0 0; border:0; }
 [data-style=glass] .groups-sheet .stream-head { margin:0 2px 8px; }
 [data-style=glass] .groups-sheet .stream-head strong { font-size:15px; font-weight:700; }
 [data-style=glass] .groups-sheet .stream-head span { font-size:12.5px; }
@@ -657,7 +661,7 @@ html[data-style=glass] { background:var(--background); }
 [data-style=glass] .groups-sheet .group-tiles button:active { transform:scale(.92); transition-duration:.1s; }
 [data-style=glass] .groups-sheet .group-tiles button[aria-pressed=true] { background:var(--foreground); color:var(--background); box-shadow:0 8px 18px -8px rgb(0 0 0 / .6); }
 @media (hover:hover) { [data-style=glass] .groups-sheet .group-tiles button:not([aria-pressed=true]):hover { background:color-mix(in srgb,var(--foreground) 11%,transparent); } }
-[data-style=glass] .groups-sheet .share-group { justify-content:flex-start; margin-top:22px; padding:10px 0 2px; border:0; border-top:1px solid color-mix(in srgb,var(--foreground) 8%,transparent); border-radius:0;
+[data-style=glass] .groups-sheet .share-group { justify-content:flex-start; margin-top:6px; padding:10px 0 2px; border:0; border-top:1px solid color-mix(in srgb,var(--foreground) 8%,transparent); border-radius:0;
   background:none; color:var(--muted-foreground); font-size:14px; }
 /* Оникс — чёрно-белый снимок (слой обоев статичный, рисуется один раз). */
 [data-style=glass][data-theme=onyx] .wallpaper::after { content:''; position:absolute; inset:0; background:#808080; mix-blend-mode:color; pointer-events:none; }

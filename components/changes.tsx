@@ -6,14 +6,14 @@ export type Change = {id:string; day:number; start:string; title?:string; before
 export type HistoryEntry = {date:string; previousDate:string|null; detectedAt:string; pdfChanged:boolean; changes:Record<string,Change[]>; previousPdf?:string; previousRevision?:string};
 
 const days = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
-const previousPdf = (entry:HistoryEntry) => previousPdfPath(entry,import.meta.env.VITE_REPO || 'mgucs/vmk-114-schedule',import.meta.env.BASE_URL);
+const previousPdf = (entry:HistoryEntry,course:number) => previousPdfPath(entry,import.meta.env.VITE_REPO || 'mgucs/vmk-114-schedule',import.meta.env.BASE_URL,course);
 // Date-only announcements leave the PDF unchanged.
-export function pdfsAfter(history:HistoryEntry[], latest:string) {
+export function pdfsAfter(history:HistoryEntry[], latest:string,course=1) {
   let after:string|undefined = latest;
   return history.map(entry=>{
     if (!entry.pdfChanged) return;
     const url = after;
-    after = previousPdf(entry);
+    after = previousPdf(entry,course);
     return url;
   });
 }
@@ -69,7 +69,7 @@ export function ChangeCard({change, groups, mine}:{change:Change; groups?:string
 
 // One VMK update: the chosen group by default; «Все группы» shows each distinct change once with the groups it concerns.
 export function UpdateEntry({entry, group, all, pdf, open}:{entry:HistoryEntry; group:string; all:string[]; pdf?:string; open:boolean}) {
-  const before = previousPdf(entry);
+  const before = previousPdf(entry,Number(group[0]));
   const changed = Object.keys(entry.changes).filter(name => entry.changes[name].length).sort();
   const [view, setView] = useState<string>(changed.includes(group) || !changed.length ? group : 'all');
   const sortKey = (c:Change) => c.day*10000 + Number(c.start.replace(':',''));

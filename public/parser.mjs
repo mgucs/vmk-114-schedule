@@ -43,7 +43,7 @@ const TEACHER_ONLY=/^(?:(?:доцент|профессор|академик|ас
 const TYPOS=[[/(^|\s)актикум(?=\s|$)/g,'$1Практикум'],[/\sгосуд\.(?=\s|$)/,' государственности']];
 // A teacher printed on the subject line: "История России П-5 Меркулова Анастасия Михайловна", "Английский язык Перцева З..Н.".
 const INLINE_TEACHER=/^(.*?[а-яё)])\.?\s+(?:(П\s*[-–]\s*\d+|\d{3})\s+)?((?:доцент|профессор)?\s*[А-ЯЁ][а-яё]+(?:-[А-ЯЁ][а-яё]+)?\s+(?:[А-ЯЁ]\.+\s*(?:[А-ЯЁ]\.*)?|[А-ЯЁ][а-яё]+\s+[А-ЯЁ][а-яё]+(?:вич|вна|ич)))$/;
-const ROOM=/\s+(П\s*[-–]\s*\d+|\d{2,3}(?:\s*-\s*[а-я])?(?:\/\d)?)\s*$/i;
+const ROOM=/\s+(ЦФА|(?:П|МЗ)\s*[-–]\s*\d+|\d{2,3}(?:\s*-\s*[а-я])?(?:\/\d)?(?:,\s*\d{3}(?:-[а-я])?)*)\s*$/i;
 const MONTHS=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
 const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
 // Dates and times VMK writes into a subject line, at its start, end or in brackets:
@@ -96,10 +96,20 @@ export function readQualifiers(text,year,start,end){
 }
 function lesson(day,rowId,start,end,cell,shared,year,suffix){
   const raw=cell.map(l=>l.text).join('\n');
+  // Keep the PDF text in raw, even when a teacher or a time range wraps onto another line.
+  cell=cell.map(l=>({...l,text:l.text.replace(/([А-ЯЁ][а-яё]+) ([А-ЯЁ])([А-ЯЁ])\./g,'$1 $2.$3.')}));
+  for(let i=1;i<cell.length;i++){
+    const name=cell[i-1].text.match(/\s+([А-ЯЁ][а-яё]+)$/);
+    if(name && /^[А-ЯЁ]\.[А-ЯЁ]\./.test(cell[i].text)){
+      cell[i-1].text=cell[i-1].text.slice(0,name.index);
+      cell[i].text=name[1]+' '+cell[i].text;
+    }
+  }
   const titleParts=[];let split=0;
-  for(const l of cell){if(titleParts.length&&(/(?:[А-ЯЁ]\.\s*){2}/.test(l.text)||/^(доцент|профессор|академик)\s/i.test(l.text)))break;titleParts.push(l.text);split++;}
+  for(const l of cell){if(titleParts.length&&(/(?:[А-ЯЁ]\.\s*){2}/.test(l.text)||/^(доцент|профессор|академик|член-корр\. РАН)\s/i.test(l.text)||TEACHER_ONLY.test(l.text)&&/(вич|вна)$/.test(l.text)))break;titleParts.push(l.text);split++;}
   let title=TYPOS.reduce((t,[from,to])=>t.replace(from,to),titleParts.join(' ').replace(/^\.?\s*/,''));
-  title=title.replace(/\b(1\d\d)\s*\/\s*([1-9])\b/g,'$1/$2');
+  title=title.replace(/\b([12]\d\d)\s*\/\s*([1-9])\b/g,'$1/$2');
+  title=title.replace(/\s+\d{1,2}[.:]\d{2}\s*[–—-]\s*\d{1,2}[.:]\d{2}$/,time=>time.trim().replaceAll('.',':').replace(/\s*[–—-]\s*/,'-')===start+'-'+end?'':time);
   let rule;
   ({title,start,end,rule}=readQualifiers(title,year,start,end));
   let room=title.match(ROOM)?.[1]?.replace(/\s/g,'').replace('–','-')||'';
@@ -128,7 +138,7 @@ function uniqueRows(items){
   return rows;
 }
 // Parses every group column of every page: {year, groups:{"101":{page,lessons}, …}}.
-export async function parseAll(pdfjs,data) {
+export async function parseAll(pdfjs,data,course=1) {
   const task=pdfjs.getDocument({data:new Uint8Array(data),isEvalSupported:false,useSystemFonts:true,verbosity:0});
   const doc=await task.promise;
   try {
@@ -145,7 +155,7 @@ export async function parseAll(pdfjs,data) {
       // The group columns are the same for every day of a page. They are taken from all six header rows together,
       // so a number VMK left out of one row (103 on a Monday) does not lose that group's whole day.
       const seen=new Map();
-      for(const head of headers)for(const i of items)if(/^1\d\d$/.test(i.str.trim())&&Math.abs(i.y-head.y)<6){const g=i.str.trim();if(!seen.has(g))seen.set(g,[]);seen.get(g).push(i.x+i.width/2);}
+      for(const head of headers)for(const i of items)if(/^\d{3}$/.test(i.str.trim())&&i.str.trim()[0]===String(course)&&Math.abs(i.y-head.y)<6){const g=i.str.trim();if(!seen.has(g))seen.set(g,[]);seen.get(g).push(i.x+i.width/2);}
       const pageCols=[...seen].map(([group,xs])=>({group,x:xs.sort((a,b)=>a-b)[xs.length>>1]})).sort((a,b)=>a.x-b.x);
       for(let day=0;day<6;day++) {
         const head=headers[day],bottom=headers[day+1]?.y??height;
@@ -154,6 +164,8 @@ export async function parseAll(pdfjs,data) {
         const contentLeft=Math.max(...vertical.filter(v=>v.x0<cols[0].x-10&&v.y0<head.y&&v.y1>head.y).map(v=>v.x0));
         if(!Number.isFinite(contentLeft))throw Error('Не найдена граница таблицы.');
         const times=linesOf(items.filter(i=>i.x<contentLeft-2&&i.y>head.y+5&&i.y<bottom-4));
+        const rightEdge=Math.min(...vertical.filter(v=>v.x0>cols.at(-1).x&&v.y0<head.y&&v.y1>head.y).map(v=>v.x0));
+        const rightTimes=course===2 ? linesOf(items.filter(i=>i.x>rightEdge && i.y>head.y+5&&i.y<bottom-4)) : [];
         let validTimes=0;
         for(const t of times){
           const match=t.text.match(/(\d{1,2})[.:](\d{2})\s*[–—-]\s*(\d{1,2})[.:](\d{2})/);
@@ -192,6 +204,16 @@ export async function parseAll(pdfjs,data) {
               if(n&&prev?.day===day&&prev.start===start&&prev.raw===cell.map(l=>l.text).join('\n'))continue;
               for (const entry of splitConsultations(cell)) {
                 const made=lesson(day,start,start,end,entry,shared,year,n++?`-${n}`:'');
+                if(course===2 && made.end<made.start){
+                  made.sourceNote='В PDF указано '+made.start+'–'+made.end+'. Окончание нужно уточнить.';
+                  made.endUnknown=true;
+                  made.end=made.start;
+                }
+                const other=rightTimes.find(line=>Math.abs(line.y-t.y)<4)?.text.match(/^(\d{1,2})[.:](\d{2})\s*[–—-]\s*(\d{1,2})[.:](\d{2})$/);
+                if(other){
+                  const alternate=other[1].padStart(2,'0')+':'+other[2]+'–'+other[3].padStart(2,'0')+':'+other[4];
+                  if(alternate!==start+'–'+end) made.sourceNote='В PDF справа указано '+alternate+', слева '+start+'–'+end+'. Уточни время.';
+                }
                 list.push(made);prevCells.set(made,entry);
               }
             }
@@ -201,10 +223,11 @@ export async function parseAll(pdfjs,data) {
       }
     }
     const names=Object.keys(groups);
-    if(!names.includes('114'))throw Error('В PDF не найдена группа 114.');
+    const required=course===2?'201':'114';
+    if(!names.includes(required))throw Error('В PDF не найдена группа '+required+'.');
     for(const name of names){const lessons=groups[name].lessons;if(lessons.length<8||lessons.length>45)throw Error(`Не удалось проверить полноту расписания группы ${name}.`);}
     return {year,groups};
   }finally{await doc.destroy();}
 }
-export async function parseSchedule(pdfjs,data,group='114'){const all=await parseAll(pdfjs,data);return {group:Number(group),year:all.year,...all.groups[group]};}
+export async function parseSchedule(pdfjs,data,group='114'){const all=await parseAll(pdfjs,data,Number(String(group)[0]));return {group:Number(group),year:all.year,...all.groups[group]};}
 export function isActive(lesson,date){const day=date.slice(0,10),r=lesson.rule;return !r||((!r.from||day>=r.from)&&(!r.until||day<=r.until)&&(!r.dates||r.dates.includes(day)));}

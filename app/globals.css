@@ -796,27 +796,31 @@ h1 .h-month { display:none; }
 .session-day h2 { margin:0 0 6px; font-size:17px; font-weight:700; letter-spacing:-.02em; }
 .session-day h2 span { color:var(--muted-foreground); font-weight:500; }
 .session-item { display:grid; grid-template-columns:52px minmax(0,1fr) auto; align-items:start; gap:12px; margin-bottom:8px; padding:12px 16px; border-radius:16px; background:var(--card); box-shadow:var(--shadow); }
-.credit-week { margin:14px 0 22px; }
-.credit-week-header { margin-bottom:12px; }
-.credit-week-header h2 { margin:0; font-size:clamp(21px,4.7vw,30px); line-height:1.2; letter-spacing:-.025em; }
-.credit-week-header p { margin:4px 0 0; color:var(--muted-foreground); font-size:13px; }
-.credit-week-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-@media (min-width:600px) { .credit-week-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; } }
-.credit-day { min-width:0; padding:10px; border:1px solid var(--hair-strong); border-radius:14px; background:var(--card); }
-.credit-day[aria-current=date] { border-color:var(--now); }
-.credit-day h3 { margin:0 0 8px; font-size:13px; line-height:1.25; font-weight:700; }
-.credit-day ul { display:grid; gap:5px; margin:0; padding:0; list-style:none; }
-.credit-day li { --credit-color:#5187df; display:grid; gap:2px; min-width:0; padding:6px 7px; border-inline-start:3px solid var(--credit-color); border-radius:6px; background:color-mix(in srgb,var(--credit-color) 13%,transparent); line-height:1.25; }
-.credit-day li[data-subject=algebra] { --credit-color:#d87569; }
-.credit-day li[data-subject=analysis] { --credit-color:#43a784; }
-.credit-day li[data-subject=safety] { --credit-color:#ad76ca; }
-.credit-day li[data-subject=english] { --credit-color:#6898b6; }
-.credit-room { font-size:12px; font-weight:650; }
-.credit-day small { overflow-wrap:anywhere; }
-.credit-day li[data-subject=retake] { --credit-color:#d99837; }
-.credit-day strong { font-size:13px; font-weight:650; overflow-wrap:anywhere; }
-.credit-time, .credit-day small { color:var(--muted-foreground); font-size:11px; font-weight:600; }
-.credit-time { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.agenda { margin:16px 0 24px; }
+.agenda-tabs { display:flex; background:color-mix(in srgb,var(--card) 78%,transparent); border:1px solid var(--hair); padding:3px; border-radius:999px; gap:2px; }
+.agenda-tabs button { flex:1; min-height:36px; border:0; border-radius:999px; background:transparent; color:var(--muted-foreground); font-size:clamp(12px,3.4vw,14px); font-weight:600; }
+.agenda-tabs button[aria-pressed=true] { background:var(--foreground); color:var(--card); }
+.agenda-head { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 12px; justify-content:space-between; margin:18px 2px 10px; }
+.agenda-head h2 { font-size:18px; letter-spacing:-.02em; margin:0; }
+.agenda-head small { color:var(--muted-foreground); font-size:12px; }
+.agenda-list { background:var(--card); border:1px solid var(--hair); border-radius:22px; padding:0 clamp(10px,3.5vw,20px); }
+.agenda-day { display:grid; grid-template-columns:clamp(34px,10vw,50px) minmax(0,1fr); gap:clamp(9px,3vw,16px); }
+.agenda-day + .agenda-day { border-top:1px solid var(--hair-strong); }
+.agenda-day h3 { margin:0; padding:14px 0; text-align:center; font-size:23px; font-weight:700; line-height:1.15; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+.agenda-day time span { display:block; font-size:11px; font-weight:650; text-transform:uppercase; letter-spacing:.06em; color:var(--muted-foreground); margin-bottom:3px; }
+.agenda-day[aria-current=date] time, .agenda-day[aria-current=date] time span { color:var(--now); }
+.agenda-day ul { min-width:0; padding:0; margin:0; list-style:none; }
+.agenda-day li { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:13px 0; }
+.agenda-day li + li { border-top:1px solid var(--hair); }
+.agenda-body { display:grid; min-width:0; gap:3px; overflow-wrap:anywhere; }
+.agenda-time { font-size:13px; font-weight:650; color:var(--accent-ink); font-variant-numeric:tabular-nums; }
+.agenda-body strong { font-size:clamp(14px,3.9vw,16px); line-height:1.23; font-weight:650; letter-spacing:-.015em; }
+.agenda-body small { font-size:12.5px; line-height:1.3; color:var(--muted-foreground); }
+.agenda-room .room { font:600 13px/1.2 var(--font-sans); padding:5px 8px; border-radius:9px; white-space:nowrap; }
+@media (max-width:360px) {
+  .agenda-room .room { padding:4px 5px; font-size:12px; }
+  .agenda-day li { gap:5px; }
+}
 .exam-questions { margin:18px 0 22px; }
 .exam-questions h2 { margin:0 0 10px; font-size:clamp(21px,4.7vw,26px); line-height:1.2; letter-spacing:-.025em; }
 .exam-question-subject { padding:12px; border:1px solid var(--hair-strong); border-radius:16px; background:var(--card); }

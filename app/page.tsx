@@ -1,7 +1,7 @@
 import React, {createContext, lazy, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties} from 'react';
 import {ArrowUpRight, Ellipsis, CalendarDays, CalendarRange, ChevronDown, GraduationCap, History, ChevronLeft, ChevronRight, RefreshCw, Share2, WifiOff, X} from 'lucide-react';
 import {Dialog, DialogContent, DialogTitle, DialogDescription} from '@/components/ui/dialog';
-import {cleanTitle, groupSchedule, teacherRows, verification} from '@/lib/schedule-model.mjs';
+import {coursePdf,isFiit,cleanTitle, groupSchedule, teacherRows, verification} from '@/lib/schedule-model.mjs';
 import {ThemeButton,useCalendarExport,useIconPicker} from '@/components/personal-controls';
 import {HomeworkButton,HomeworkEditor,useHomework,type Task} from '@/components/homework';
 import {Deferred} from '@/components/deferred';
@@ -19,7 +19,7 @@ import {UpdateEntry, pdfsAfter, changeLabels, type Change} from '@/components/ch
 import {weekDates} from '@/lib/term-stats.mjs';
 import {eventsOn} from '@/lib/events.mjs';
 import {applyAnnouncedLessons} from '@/lib/announced-lessons.mjs';
-import {announcedCredits, announcedRoom, announcedTime, announcedType} from '@/lib/announced-credits.mjs';
+import {announcedSession, announcedRoom, announcedTime, announcedType} from '@/lib/announced-credits.mjs';
 import {AbsenceButton, AbsenceHistory, absenceDays, absenceId, useAbsences} from '@/components/attendance';
 import {SnapPager, type PagerHandle} from '@/components/snap-pager';
 import {LiveDay, setLiveDay} from '@/components/live-day';
@@ -87,7 +87,7 @@ function readFaculty(snapshot:Snapshot) {
     contacts:f.contacts && typeof f.contacts.room==='string' ? f.contacts : null, session, archive:Array.isArray(f.archive) ? f.archive.filter(valid) : []};
 }
 // detectedAt of the newest VMK update whose marks the user has hidden.
-const loadSeen = () => readStorage(storageKeys.seenChanges) || '';
+const loadSeen = (course:number) => readStorage(course===2?storageKeys.seenSecond:storageKeys.seenChanges) || '';
 const fold = (s:string) => s.toLowerCase().replace(/ё/g,'е');
 const surnames = (detail:string) => (teacherRows(detail) as {teacher:string}[]).map(r => r.teacher.replace(/^(?:\S+\s+)*?([А-ЯЁ][а-яё]{3,})(?:\s+[А-ЯЁ].*)?$/, '$1')).filter(s => /^[А-ЯЁ][а-яё]{3,}$/.test(s));
 const months = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
@@ -106,7 +106,7 @@ function streams(table:Table) {
   for (const [name, g] of Object.entries(table.groups)) pages.set(g.page, [...(pages.get(g.page) || []), name]);
   return [...pages].sort((a, b) => a[0]-b[0]).map(([page, groups], i, all) => {
     groups.sort();
-    const fiit = groups.every(g => g >= '140');
+    const fiit = groups.every(isFiit);
     return {page, groups, title:fiit ? 'ФИИТ' : `${i+1} поток`, range:`${groups[0]}–${groups.at(-1)}`, total:all.length};
   });
 }
@@ -161,7 +161,7 @@ function LessonCard({lesson,date,today,clock,change,next,hw,absence,preferredTea
   const label = now ? 'идёт' : next ? `через ${duration(left)}` : '';
   return <LessonAt.Provider value={{date,start:lesson.start}}><article className={`lesson ${lesson.type} ${now?'current':''} ${past?'past':''}`} onClick={event=>{if(!hw.editing && !(event.target as HTMLElement).closest('button,a,textarea,input,label'))hw.open();}}>
     <div className="lesson-time">
-      <span className="range">{lesson.start}<span><i> – </i>{lesson.end}</span></span>
+      <span className="range">{lesson.start}{!lesson.endUnknown && <span><i> – </i>{lesson.end}</span>}</span>
       {typeNames[lesson.type] && <span className={`tag ${lesson.type}`}>{typeNames[lesson.type]}</span>}
       {label && <span className={`live ${now?'on':'next'}`}>{label}</span>}
       <div className="lesson-actions"><HomeworkButton task={hw.task} onClick={hw.open}/>{absence}</div>
@@ -176,7 +176,7 @@ function LessonCard({lesson,date,today,clock,change,next,hw,absence,preferredTea
       {note && <p className="rule-note">{note}</p>}
       {stacked==='odd' && <p className="rule-note">По нечётным неделям</p>}
       {stacked==='even' && <p className="rule-note">По чётным неделям</p>}
-      {stacked==='both' && <p className="rule-note">В PDF в этой клетке две записи одна под другой — обычно это чередование недель.</p>}
+      {stacked==='both' && <p className="rule-note">В PDF в одной ячейке две записи. Уточни, какая пара у тебя.</p>}
       {notice && <p className="notice-note">Объявление ВМК: {notice}</p>}
       {check && check.length>0 && <p className="check-note">Возможно, прочитано неточно ({check.join('; ')}). Сверь с PDF.</p>}
       {hw.task && !hw.editing && <button className={`hw-preview ${hw.task.done?'task-done':''}`} onClick={hw.open}>{hw.task.text}</button>}
@@ -188,7 +188,8 @@ export default function Home() {
   const [today,setToday] = useState(isoMoscow), [clock,setClock] = useState(clockMoscow);
   const tick = useCallback(()=>{setClock(clockMoscow());setToday(isoMoscow());},[]);
   useEffect(()=>{tick();const timer=setInterval(tick,15000);return()=>clearInterval(timer);},[tick]);
-  const {saved,busy,online,message,setMessage,syncError,offlineReady,pdfUrl,pdfError,refresh} = useScheduleSync(tick);
+  const [group,setGroupState] = useState(()=>new URLSearchParams(location.search).get('g') || loadGroup());
+  const {saved,firstTable,secondTable,course,busy,online,message,setMessage,syncError,offlineReady,pdfUrl,pdfError,refresh} = useScheduleSync(tick,group);
   // null = follow the current time (today, or the next teaching day once today's classes are over).
   const [pinned,setPinned] = useState<string|null>(null);
   const [tab,setTab] = useState<'schedule'|'calendar'|'session'|'info'|'map'>('schedule'), [mapFrom,setMapFrom] = useState<Section>('schedule'), [mapTarget,setMapTarget] = useState<{to:string; from:string|null; n:number}|null>(null);
@@ -199,9 +200,11 @@ export default function Home() {
   const scheduleArea = useRef<HTMLElement>(null);
   // The first visit opens the group window by itself (onboarding.tsx); until a group is picked it cannot be closed.
   const [onboarding,setOnboarding] = useState(needsOnboarding);
-  const [group,setGroupState] = useState(loadGroup), [groupsOpen,setGroupsOpen] = useState(onboarding);
+  const [pickerCourse,setPickerCourse] = useState(course), [groupsOpen,setGroupsOpen] = useState(onboarding);
   const table = useMemo(()=>applyAnnouncedLessons(saved.snapshot.schedule),[saved.snapshot.schedule]);
   const faculty = useMemo(() => readFaculty(saved.snapshot), [saved.snapshot]);
+  const pickerTable = pickerCourse===2 && secondTable ? secondTable : firstTable;
+  const pickerStreams = useMemo(()=>streams(pickerTable),[pickerTable]);
   const streamList = useMemo(() => streams(table), [table]);
   // One object while nothing in it changes: the days it gives (lessonsOn) are kept per object.
   const data = useMemo(() => ({...groupSchedule(table,group), term:faculty.term}) as Schedule & {term:Faculty['term']|null}, [table, group, faculty.term]);
@@ -210,21 +213,23 @@ export default function Home() {
   const [absencesOpen,setAbsencesOpen] = useState(false);
   const missedDays = useMemo(()=>absenceDays(absences.marked,groupName),[absences.marked,groupName]);
   const officialWinter = [faculty.session,...faculty.archive].find(s=>isCurrent(s,data.year) && s?.season==='winter');
-  const groupCredits = announcedCredits(groupName,data.year,officialWinter?.credits[groupName]);
+  const groupAgenda = announcedSession(groupName,data.year,officialWinter);
   const history = saved.snapshot.history;
-  const updatedPdfs = useMemo(()=>pdfsAfter(history,asset('latest.pdf')), [history]);
+  const updatedPdfs = useMemo(()=>pdfsAfter(history,asset(coursePdf(course)),course), [history,course]);
 
   // Latest version of every class changed by a VMK update within the last week.
-  const [seen,setSeen] = useState(loadSeen);
+  const seenKey = course===2?storageKeys.seenSecond:storageKeys.seenChanges;
+  const [seen,setSeen] = useState(()=>loadSeen(course));
+  useEffect(()=>setSeen(loadSeen(course)),[course]);
   // Updates of the last week that were not hidden: their classes are marked, and a banner names them.
   const unseen = history.filter(h=>Date.now()-Date.parse(h.detectedAt)<RECENT && (!seen || Date.parse(h.detectedAt)>Date.parse(seen)));
   const recent = unseen.flatMap(h=>h.changes[groupName]||[]);
-  function hideChanges(){const at=history[0]?.detectedAt||'';setSeen(at);writeStorage(storageKeys.seenChanges,at);}
-  function showChanges(){setSeen('');writeStorage(storageKeys.seenChanges,null);}
+  function hideChanges(){const at=history[0]?.detectedAt||'';setSeen(at);writeStorage(seenKey,at);}
+  function showChanges(){setSeen('');writeStorage(seenKey,null);}
   const changeFor = (id:string) => recent.find(c=>c.id===id);
   const subgroups=useSubgroups(data.lessons,groupName);
   const homework=useHomework(groupName,(date)=>{setView('day');go(date);});
-  const calendar=useCalendarExport(data,subgroups.selected,groupCredits);
+  const calendar=useCalendarExport(data,subgroups.selected,groupAgenda);
   const appIcon=useIconPicker();
   // Search looks at the current teaching week; on Sunday that is the coming one.
   const searchWeek=Array.from({length:6},(_,i)=>addDays(today,i-weekday(today)+(weekday(today)===6?7:0)));
@@ -241,7 +246,7 @@ export default function Home() {
   // "How long until the end of this class": shown on every tab and in the window title.
   const ongoing = todayLessons.find(l=>clock>=l.start && clock<l.end);
   const ongoingLeft = ongoing ? minutes(ongoing.end)-minutes(clock) : 0;
-  const fiit = Number(groupName)>=140, parity = fiit ? weekOf(faculty.term,selected)?.odd : undefined;
+  const fiit = isFiit(groupName), parity = fiit ? weekOf(faculty.term,selected)?.odd : undefined;
   const [readNotices,setReadNotices] = useState<string[]>(loadNotices);
   const freshNotices = faculty.notices.filter(n=>!readNotices.includes(n));
   const [statsOpen,setStatsOpen] = useState(false), [moreOpen,setMoreOpen] = useState(false);
@@ -281,7 +286,7 @@ export default function Home() {
   const span = (a:string,b:string) => Math.round((Date.parse(b+'T12:00:00Z')-Date.parse(a+'T12:00:00Z'))/86400000);
   const dayTotal = span(rangeStart,rangeEnd)+1, weekTotal = Math.ceil(dayTotal/7);
   const dayIndex = span(rangeStart,selected), weekIndex = Math.floor(dayIndex/7);
-  const dayStart = selectedLessons.reduce((s,l)=>!s||l.start<s?l.start:s,''), dayEnd = selectedLessons.reduce((e,l)=>l.end>e?l.end:e,'');
+  const dayStart = selectedLessons.reduce((s,l)=>!s||l.start<s?l.start:s,''), dayEnd = lastTime(selectedLessons);
   const checkedAgo = ago(saved.snapshot.checkedAt || null);
   const statusText = !online ? 'Без интернета' : busy ? 'Обновляем…' : syncError ? 'Не удалось получить обновления'
     : saved.snapshot.status==='error' ? 'Не удалось проверить ВМК' : checks.length ? 'Сверь с PDF' : checkedAgo ? `Сверено ${checkedAgo}` : status.title;
@@ -303,8 +308,11 @@ export default function Home() {
   useLayoutEffect(() => { setLiveDay(null); }, [selected, view]);
   // What the month, the line and «К ближайшим» say about a day (the live one while a swipe goes on).
   const nearOf = (d:string) => d===today ? 'Сегодня' : d===addDays(today,1) ? 'Завтра' : d===addDays(today,-1) ? 'Вчера' : '';
+  function lastTime(list:Lesson[]) {
+    return list.some(l=>l.endUnknown) ? '?' : list.reduce((e,l)=>l.end>e?l.end:e,'');
+  }
   function aboutDay(d:string) {
-    const list = lessonsOn(data,d) as Lesson[], first = list.reduce((s,l)=>!s||l.start<s?l.start:s,''), last = list.reduce((e,l)=>l.end>e?l.end:e,'');
+    const list = lessonsOn(data,d) as Lesson[], first = list.reduce((s,l)=>!s||l.start<s?l.start:s,''), last=lastTime(list);
     const odd = fiit ? weekOf(faculty.term,d)?.odd : undefined;
     return <>{formatDate(d)} · {lessonCount(list.length).toLowerCase()}{first && ` · ${first}–${last}`}{odd!=null && ` · ${odd?'нечётная':'чётная'}`}</>;
   }
@@ -324,7 +332,7 @@ export default function Home() {
   useEffect(()=>{
     const params=new URLSearchParams(location.search), wanted=params.get('g');
     if(!wanted)return;
-    if(table.groups[wanted])setGroup(wanted);
+    if(Object.hasOwn(firstTable.groups,wanted)|| (secondTable && Object.hasOwn(secondTable.groups,wanted)))setGroup(wanted);
     params.delete("g");window.history.replaceState(null,'',location.pathname+(params.size?'?'+params:'')+location.hash);
   },[]);
   // The new section slides in from the side it lies on in the tab bar.
@@ -353,7 +361,7 @@ export default function Home() {
   const pageDate = (id:string) => id.slice(id.indexOf(':')+1);
   // Drawn pages are reused while nothing they show has changed: turning a day used to redraw the current day and
   // both neighbours (twice, with the deferred neighbours), which froze the day lens for a moment on every turn.
-  const baseDeps = [data.hash, groupName, JSON.stringify(faculty.term), today, focus, JSON.stringify(subgroups.selected), JSON.stringify(homework.tasks), JSON.stringify([...absences.marked]), JSON.stringify(groupCredits),
+  const baseDeps = [data.hash, groupName, JSON.stringify(faculty.term), today, focus, JSON.stringify(subgroups.selected), JSON.stringify(homework.tasks), JSON.stringify([...absences.marked]), JSON.stringify(groupAgenda),
     homework.editing, homework.error, JSON.stringify(recent), faculty.notices.join('|'), checks.map(w=>w.id+w.text).join()].join('§');
   const liveDeps = `${baseDeps}§${clock}§${nextId}§${JSON.stringify(glance)}`;
   const pageCache = useRef(new Map<string,{deps:string; node:React.ReactNode}>());
@@ -375,8 +383,8 @@ export default function Home() {
   function eventLines(date:string) {
     return [
       ...eventsOn(groupName,date).map(e=><p key={e.title} className={`event-line ${e.kind}`}>{e.title}</p>),
-      ...groupCredits.filter(e=>e.date===date).map(e=><p key={e.time} className={`event-line ${e.retake || e.commission ? 'colloquium' : 'credit'}`}>
-        <span>{announcedTime(e)} · {announcedType(e)} · {e.subject}{e.note && ` (${e.note})`}<small>{[announcedRoom(e), e.teacher, 'По объявлению группы'].filter(Boolean).join(' · ')}</small></span>
+      ...groupAgenda.filter(e=>e.date===date).map(e=><p key={e.time} className={`event-line ${e.retake || e.commission ? 'colloquium' : 'credit'}`}>
+        <span>{announcedTime(e)} · {announcedType(e)} · {e.subject}{e.note && ` (${e.note})`}<small>{[announcedRoom(e), e.teacher, 'По объявлению'].filter(Boolean).join(' · ')}</small></span>
       </p>),
     ];
   }
@@ -392,7 +400,7 @@ export default function Home() {
         const now=date===today && !!clock && clock>=until && clock<l.start;
         items.push(<div key={'gap'+l.id} className={`gap ${now?'now':''}`}><span className="gap-label"><span>Окно</span><b>{now?`ещё ${duration(minutes(l.start)-minutes(clock))}`:duration(gap)}</b><small>{until}–{l.start}</small></span></div>);
       }
-      items.push(<LessonCard key={l.id} lesson={l} date={date} today={today} clock={clock} change={changeFor(l.id)} next={date===today && l.id===nextId} hw={editorFor(date,l)} absence={absenceButton(date,l)} preferredTeacher={subgroups.selected[cleanTitle(l)]} stacked={!isStacked(l,data.lessons) ? '' : fiit && weekOf(faculty.term,date) ? (/-\d$/.test(l.id)?'even':'odd') : list.filter(o=>o.id.replace(/-\d$/,'')===l.id.replace(/-\d$/,'')).length>1 ? 'both' : ''} notice={noticeFor(faculty.notices,l,date)} check={checks.filter(w=>w.id===l.id).map(w=>w.text)}/>);
+      items.push(<LessonCard key={l.id} lesson={l} date={date} today={today} clock={clock} change={changeFor(l.id)} next={date===today && l.id===nextId} hw={editorFor(date,l)} absence={absenceButton(date,l)} preferredTeacher={subgroups.selected[cleanTitle(l)]} stacked={!isStacked(l,data.lessons) ? '' : fiit && weekOf(faculty.term,date) ? (/-\d$/.test(l.id)?'even':'odd') : list.filter(o=>o.id.replace(/-\d$/,'')===l.id.replace(/-\d$/,'')).length>1 ? 'both' : ''} notice={noticeFor(faculty.notices,l,date)} check={checks.filter(w=>w.id===l.id && w.text!==l.sourceNote).map(w=>w.text)}/>);
       if (l.end>until) until=l.end;
     }
     const density = list.length<=2 ? 'roomy' : list.length===3 ? 'comfy' : 'compact';
@@ -409,7 +417,7 @@ export default function Home() {
   // (teachers, homework, notes) is on its day; a tap on the card opens it.
   function renderWeekDay(date:string) {
     const list=lessonsOn(data,date) as Lesson[], kind=dayKind(faculty.term,date), events=eventLines(date);
-    const first=list[0]?.start, last=list.reduce((e,l)=>l.end>e?l.end:e,'');
+    const first=list[0]?.start, last=lastTime(list);
     const open=()=>{setView('day');go(date);scrollTo({top:0});};
     const rooms=(l:Lesson)=>roomFor(l,subgroups.selected) || [...new Set((teacherRows(l.detail) as {room:string}[]).map(r=>r.room).filter(Boolean))].join(', ');
     const off=!list.length && (kind.kind==='holiday' ? kind.name : 'Без пар');
@@ -431,7 +439,7 @@ export default function Home() {
   return <OpenRoom.Provider value={openRoom}><OpenTeacher.Provider value={teacherCard.open}><Wallpaper/><div className="shell" data-pane={paneDir}>
     <MsuDecor/>
     <header className="topbar">
-      <button className="brand" onClick={()=>setGroupsOpen(true)} aria-label={`Группа ${groupName}, сменить`}><span className="brandmark" aria-hidden="true"><i style={{maskImage:`url(${asset('brand/vmk-mark.png')})`, WebkitMaskImage:`url(${asset('brand/vmk-mark.png')})`}}/></span><span><small className="glass-only">МГУ · ВМК<i className={`brand-status ${tone}`} aria-hidden="true"/></small><strong>{groupName} группа <ChevronDown size={14}/></strong></span></button>
+      <button className="brand" onClick={()=>{setPickerCourse(course);setGroupsOpen(true);}} aria-label={`Группа ${groupName}, сменить`}><span className="brandmark" aria-hidden="true"><i style={{maskImage:`url(${asset('brand/vmk-mark.png')})`, WebkitMaskImage:`url(${asset('brand/vmk-mark.png')})`}}/></span><span><small className="glass-only">МГУ · ВМК<i className={`brand-status ${tone}`} aria-hidden="true"/></small><strong>{groupName} группа <ChevronDown size={14}/></strong></span></button>
       <div className="header-actions">
         <a className="vmk-link" href="https://cs.msu.ru/studies/schedule" target="_blank" rel="noreferrer" aria-label="Расписание на сайте ВМК">ВМК<ArrowUpRight size={13}/></a>
         {search.button}
@@ -533,7 +541,7 @@ export default function Home() {
       onPick={date=>{setAbsencesOpen(false);setView('day');go(date);scrollTo({top:0});}}/>
     <Dialog open={statusOpen} onOpenChange={setStatusOpen}><DialogContent className="changes-dialog">
       <DialogTitle>Актуальность расписания</DialogTitle>
-      <DialogDescription>Сервер сам скачивает PDF с сайта ВМК, разбирает все группы первого курса и публикует пары. Телефон подхватывает их при открытии и заменяет старые пары — смотреть PDF вручную не нужно.</DialogDescription>
+      <DialogDescription>Сервер сам скачивает PDF с сайта ВМК, разбирает группы обоих курсов и публикует пары. Телефон подхватывает их при открытии и заменяет старые пары — смотреть PDF вручную не нужно.</DialogDescription>
       {syncError && <p className="status-error" role="alert">{syncError}</p>}
       {saved.snapshot.status==='error' && <p className="status-error">{saved.snapshot.error} Показана последняя проверенная версия.</p>}
       {status.tone==='warn' && saved.snapshot.status!=='error' && <p className="status-error">Последняя сверка с ВМК была давно: сервер проверки запускается с опозданием. Пары показаны по последней проверенной версии.</p>}
@@ -601,11 +609,12 @@ export default function Home() {
     </DialogContent></Dialog>
     {/* Groups as circles, a stream per row — the same language as the week strip; the chosen group is filled. */}
     <Dialog open={groupsOpen} onOpenChange={open=>{if(open || !onboarding)setGroupsOpen(open);}}><DialogContent className="changes-dialog groups-sheet" showCloseButton={!onboarding} onOpenAutoFocus={e=>{if(onboarding)e.preventDefault();}}>
-      {onboarding ? <><DialogTitle>Какая у тебя группа?</DialogTitle><DialogDescription>Расписание первого курса ВМК. Сменить группу можно в любой момент — нажми на её номер вверху.</DialogDescription></>
-        : <><DialogTitle>Группа</DialogTitle><DialogDescription>Первый курс ВМК. Расписание всех групп сохранено и без интернета.</DialogDescription></>}
-      {(()=>{const mine=!onboarding && streamList.find(st=>st.groups.includes(groupName));return mine && <div className="groups-current glass-only"><b>{groupName}</b><span>{mine.title}<br/>группы {mine.range}</span></div>;})()}
-      <GroupPicker list={streamList} current={onboarding ? '' : groupName} onPick={setGroup}/>
-      {!onboarding && <button className="share-group" onClick={shareGroup}><Share2 size={16}/> Поделиться ссылкой на группу {groupName}</button>}
+      {onboarding ? <><DialogTitle>Какая у тебя группа?</DialogTitle><DialogDescription>Расписание ВМК. Сменить группу можно в любой момент — нажми на её номер вверху.</DialogDescription></>
+        : <><DialogTitle>Группа</DialogTitle><DialogDescription>Расписание всех групп доступно и без интернета.</DialogDescription></>}
+      {(()=>{const mine=!onboarding && pickerCourse===course && streamList.find(st=>st.groups.includes(groupName));return mine && <div className="groups-current glass-only"><b>{groupName}</b><span>{mine.title}<br/>группы {mine.range}</span></div>;})()}
+      {secondTable && <div className="agenda-tabs" role="group" aria-label="Курс">{[1,2].map(n=><button key={n} aria-pressed={pickerCourse===n} onClick={()=>setPickerCourse(n)}>{n} курс</button>)}</div>}
+      <GroupPicker list={pickerStreams} current={onboarding ? '' : groupName} onPick={setGroup}/>
+      {!onboarding && pickerCourse===course && <button className="share-group" onClick={shareGroup}><Share2 size={16}/> Поделиться группой {groupName}</button>}
       {shared && <p className="personal-hint share-result">{shared}</p>}
     </DialogContent></Dialog>
   </div></OpenTeacher.Provider></OpenRoom.Provider>;

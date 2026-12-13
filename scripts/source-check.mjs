@@ -52,21 +52,21 @@ export async function download(fetcher, url, accept, limit) {
 }
 
 // Older snapshots stored only group 114.
-export function previousTable(previous) {
+export function previousTable(previous, course=1) {
   const schedule = previous?.schedule;
-  if (validTable(schedule)) return schedule;
-  if (schedule?.lessons) { const {lessons, page, group, ...rest} = schedule; return {...rest, groups:{[DEFAULT_GROUP]:{page, lessons}}}; }
+  if (validTable(schedule,course)) return schedule;
+  if (course===1 && schedule?.lessons) { const {lessons, page, group, ...rest} = schedule; return {...rest, groups:{[DEFAULT_GROUP]:{page, lessons}}}; }
   return null;
 }
 
 // Every successful check downloads and parses the PDF, even if its URL/date did not change.
 // When VMK publishes a new date or a different PDF, the exact differences of every group are recorded.
-export async function checkSource({previous, parse, fetcher = fetch, now = () => new Date().toISOString()}) {
-  const before = previousTable(previous);
+export async function checkSource({course=1, previous, parse, fetcher = fetch, now = () => new Date().toISOString()}) {
+  const before = previousTable(previous,course);
   const history = validHistory(previous?.history) ? previous.history : [];
   try {
     const html = await download(fetcher, PAGE, 'text/html', 2_000_000);
-    const metadata = readMetadata(html.toString('utf8'));
+    const metadata = readMetadata(html.toString('utf8'),course);
     const pdf = await download(fetcher, metadata.url, 'application/pdf', 8_000_000);
     if (pdf.subarray(0,5).toString() !== '%PDF-') throw Error('Вместо PDF получен другой файл.');
     const hash = createHash('sha256').update(pdf).digest('hex');
@@ -76,7 +76,7 @@ export async function checkSource({previous, parse, fetcher = fetch, now = () =>
     // A group that looks misread keeps its previous timetable (lib/guard.mjs) instead of breaking the site.
     const guarded = guardGroups(parsed.groups, before);
     const schedule = {year:parsed.year, groups:guarded.groups, sourceDate:metadata.date, sourceUrl:metadata.url, hash, savedAt, parserVersion:PARSER_VERSION};
-    if (!validTable(schedule)) throw Error('Не удалось проверить полноту расписания.');
+    if (!validTable(schedule,course)) throw Error('Не удалось проверить полноту расписания.');
     let nextHistory = history;
     const pdfChanged = !!before && before.hash !== hash;
     if (before && (pdfChanged || before.sourceDate !== metadata.date)) {

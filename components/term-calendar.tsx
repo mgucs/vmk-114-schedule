@@ -1,10 +1,11 @@
+import {isFiit} from '../lib/schedule-model.mjs';
 import {memo, useMemo, useRef, useState} from 'react';
 import {ChevronLeft, ChevronRight} from 'lucide-react';
 import {SnapPager} from './snap-pager';
 import {holidayOn, weekOf} from '../lib/term.mjs';
 import {periodOn, yearPlan} from '../lib/academic-year.mjs';
 import {eventsOf} from '../lib/events.mjs';
-import {announcedCredits, announcedTime, announcedType} from '../lib/announced-credits.mjs';
+import {announcedSession, announcedTime, announcedType} from '../lib/announced-credits.mjs';
 import type {Session} from './session';
 
 type Term = {start:string; end:string; odd:boolean}[] | null;
@@ -101,17 +102,17 @@ export function TermCalendar({term, sessions, group, today, academicYear, classe
   const [year, setYear] = useState(academicYear);
   const past = year < academicYear;
   const [selected, setSelected] = useState(today);
-  const fiit = Number(group) >= 140, weeks = fiit && !past;
+  const fiit = isFiit(group), weeks = fiit && !past;
   const lessons = (date:string) => past ? 0 : classesOn(date);
   const hasLastYear = sessions.some(s => s.year===academicYear-1);
 
-  const {own, plan, marks, announced, groupCredits, months, first, last, look} = useMemo(() => {
+  const {own, plan, marks, announced, groupAgenda, months, first, last, look} = useMemo(() => {
     const own = sessions.filter(s => s.year===year);
     const plan = yearPlan(year, {term:past ? null : term, sessions:own}) as Period[];
     const marks = marksOf(own, group);
-    const groupCredits = announcedCredits(group, year, own.find(s=>s.season==='winter')?.credits[group]);
-    for (const e of groupCredits) {
-      const mark:Mark = {kind:e.retake || e.commission ? 'event' : 'credit', time:announcedTime(e), subject:e.subject, room:e.room || '', label:announcedType(e), note:[e.note,e.teacher,'по объявлению группы'].filter(Boolean).join(' · ')};
+    const groupAgenda = announcedSession(group, year, own.find(s=>s.season==='winter'));
+    for (const e of groupAgenda) {
+      const mark:Mark = {kind:e.exam ? 'exam' : e.retake || e.commission ? 'event' : 'credit', time:announcedTime(e), subject:e.subject, room:e.room || '', label:announcedType(e), note:[e.note,e.teacher,'по объявлению'].filter(Boolean).join(' · ')};
       marks.set(e.date, [...(marks.get(e.date) || []), mark].sort((a,b)=>a.time.localeCompare(b.time)));
     }
     // The current year runs to the end of the winter break; a past year is shown whole.
@@ -141,7 +142,7 @@ export function TermCalendar({term, sessions, group, today, academicYear, classe
         date===today && 'today'].filter(Boolean).join(' ');
       const out:[string,string] = [cls, dayLong(date)]; cache.set(date, out); return out;
     };
-    return {own, plan, marks, announced, groupCredits, months, first, last, look};
+    return {own, plan, marks, announced, groupAgenda, months, first, last, look};
   }, [year, group, today, dataKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const autumn = plan[0], classesEnd = autumn.end;
@@ -211,7 +212,7 @@ export function TermCalendar({term, sessions, group, today, academicYear, classe
 
     <div className="term-day" aria-live="polite">
       <div><strong>{cap(dayLong(focus))}</strong>{describe(focus).map(l => <p key={l}>{l}</p>)}</div>
-      {!past && ((lessons(focus)>0 && !holidayOn(focus)) || groupCredits.some(e=>e.date===focus) || announced.has(focus)) && <button className="term-open" onClick={()=>openDay(focus)}>Открыть</button>}
+      {!past && ((lessons(focus)>0 && !holidayOn(focus)) || groupAgenda.some(e=>e.date===focus) || announced.has(focus)) && <button className="term-open" onClick={()=>openDay(focus)}>Открыть</button>}
     </div>
 
     <div className="term-facts">

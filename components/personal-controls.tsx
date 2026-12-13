@@ -1,4 +1,4 @@
-import type {announcedCredits} from '../lib/announced-credits.mjs';
+import type {announcedSession} from '../lib/announced-credits.mjs';
 import {lazy,useEffect,useState} from 'react';
 import {Palette} from 'lucide-react';
 import {readStorage,readTheme,storageKeys,writeStorage} from '../lib/storage.mjs';
@@ -67,7 +67,7 @@ export function useIconPicker(){
     </DialogContent></Dialog>};
 }
 
-export function useCalendarExport(schedule:{group:number;year:number;lessons:unknown[];term?:{end:string}[]|null},subgroups:Record<string,string>,credits:ReturnType<typeof announcedCredits>){
+export function useCalendarExport(schedule:{group:number;year:number;lessons:unknown[];term?:{end:string}[]|null},subgroups:Record<string,string>,credits:ReturnType<typeof announcedSession>){
   const [open,setOpen]=useState(false);
   return {button:<button onClick={()=>setOpen(true)}>В календарь</button>,
     dialog:open && <Deferred onClose={()=>setOpen(false)}><CalendarExport credits={credits} schedule={schedule} subgroups={subgroups} setOpen={setOpen}/></Deferred>};

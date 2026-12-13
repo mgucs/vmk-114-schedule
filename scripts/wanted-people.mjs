@@ -8,7 +8,7 @@ export function wantedPeople(source) {
     const key = personKey(raw || '');
     if (/^[А-ЯЁ][а-яё]+(?:-[А-ЯЁ][а-яё]+)? [А-ЯЁ]\.[А-ЯЁ]\.$/.test(key)) wanted.add(key);
   };
-  for (const {lessons} of Object.values(source.schedule.groups))
+  for (const {lessons} of Object.values({...source.schedule.groups,...source.second?.schedule?.groups}))
     for (const lesson of lessons) for (const row of teacherRows(lesson.detail)) add(row.teacher);
   for (const list of Object.values(source.faculty?.session?.lists || {}))
     for (const exam of list) add(exam.lecturer);
