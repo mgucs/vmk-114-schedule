@@ -33,6 +33,7 @@ try {
     await touch(cancel?'touchCancel':'touchEnd');
   }
   await expectPage('Зачёты');
+  await bar.locator('canvas').waitFor({state:'attached'});
   const room=await panel.locator('.agenda-room').first().boundingBox();
   await swipe(room.x+5,room.y+6,-190);
   await expectPage('Экзамены');
@@ -45,6 +46,16 @@ try {
   await swipe(60,300,160);
   await expectPage('Экзамены');
   const pos=await bar.boundingBox();
+  // Scrub all the way across the bar with a diagonal finger, then cancel without selecting.
+  const touch=(type,touchPoints=[])=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+  const y=pos.y+pos.height/2;
+  await touch('touchStart',[{x:pos.x+pos.width/2,y}]);
+  await touch('touchMove',[{x:pos.x+pos.width*.8,y:y+26}]);
+  await page.waitForFunction(()=>+document.querySelector('.session-pager')?.style.getPropertyValue('--position')>1.8);
+  assert((await page.locator('.session-lens').boundingBox()).x>pos.x+pos.width*.55);
+  await touch('touchCancel');
+  await expectPage('Экзамены');
+  await page.waitForFunction(()=>!document.querySelector('[data-glass-moving],[data-pressed],[data-dragging]'),null,{timeout:650});
   await swipe(pos.x+pos.width/2,pos.y+pos.height/2,-pos.width/3);
   await expectPage('Зачёты');
   await bar.getByText('Комиссии').tap();
@@ -56,12 +67,16 @@ try {
   await expectPage('Экзамены');
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.emulateMedia({reducedMotion:'reduce'});
+  await bar.locator('canvas').waitFor({state:'detached'});
   await page.keyboard.press('Home');
   await expectPage('Зачёты');
   assert.equal(await page.locator('.session-lens').evaluate(el=>getComputedStyle(el).transitionDuration),'0s');
   await swipe(100,495,2,-185);
   await page.waitForFunction(()=>scrollY>45);
   assert.equal(await bar.getByRole('tab',{selected:true}).innerText(),'Зачёты');
+  await page.waitForSelector('.session-pager[data-pinned]');
+  await page.locator('.session-books').click();
+  assert(await page.locator('#exam-questions-title').evaluate(el=>document.activeElement===el));
   assert.deepEqual(errors,[]);
   console.log('PASS session page gestures, glass, keyboard, reduced motion and vertical scroll');
 } finally { await browser.close(); }

@@ -1,5 +1,30 @@
-import {useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode} from 'react';
+import {useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode} from 'react';
+import type {GlassLens, LensControl} from './liquid-glass/glass-lens';
 import './session-pager.css';
+
+// A missing offline chunk, disabled WebGL or reduced motion leaves the native tab buttons intact.
+function useGlassLens(enabled:boolean) {
+  const [Lens,setLens]=useState<typeof GlassLens|null>(null);
+  useEffect(()=>{
+    if(!enabled)return;
+    const root=document.documentElement;
+    const plain=matchMedia('(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active)');
+    let wanted=false;
+    const sync=()=>{
+      wanted=root.dataset.style==='glass' && !plain.matches;
+      if(!wanted){setLens(null);return;}
+      import('./liquid-glass/glass-lens').then(({GlassLens})=>{
+        if(wanted)setLens(()=>GlassLens);
+      }).catch(()=>{ /* The CSS lens also works offline. */ });
+    };
+    sync();
+    const observer=new MutationObserver(sync);
+    observer.observe(root,{attributes:true,attributeFilter:['data-style']});
+    plain.addEventListener('change',sync);
+    return ()=>{wanted=false;observer.disconnect();plain.removeEventListener('change',sync);};
+  },[enabled]);
+  return Lens;
+}
 
 export type SessionPage = {label:string; content:ReactNode};
 type Gesture = {
@@ -12,8 +37,22 @@ export function SessionPager({pages,initial=0}:{pages:SessionPage[];initial?:num
   const windowRef = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture|null>(null);
   const id = useId();
+  const Lens=useGlassLens(pages.length>1);
+  const control=useRef<LensControl|null>(null);
   const last = pages.length-1;
   const clamp = (n:number) => Math.max(0,Math.min(last,n));
+
+  // Protect the labels only when the sticky bar overlaps the agenda.
+  useEffect(()=>{
+    const pager=windowRef.current?.parentElement;
+    const heading=pager?.previousElementSibling;
+    if(!pager || !heading)return;
+    const observer=new IntersectionObserver(([entry])=>{
+      pager.toggleAttribute('data-pinned',entry.boundingClientRect.bottom<=0);
+    });
+    observer.observe(heading);
+    return ()=>observer.disconnect();
+  },[]);
 
   // Observe the active page after font loads or rotation. Read all heights once at the start of a drag.
   useLayoutEffect(()=>{
@@ -34,7 +73,8 @@ export function SessionPager({pages,initial=0}:{pages:SessionPage[];initial?:num
     const bar=(e.target as HTMLElement).closest('.session-switch');
     const {width,left}=(bar || windowRef.current!).getBoundingClientRect();
     if(bar){
-      (e.target as HTMLElement).closest('button')?.setPointerCapture(e.pointerId);
+      e.currentTarget.setPointerCapture(e.pointerId);
+      control.current?.(clamp(Math.floor((e.clientX-left)/width*pages.length)),true,true);
       e.currentTarget.dataset.pressed='';
     }
     const heights=Array.from(windowRef.current!.querySelectorAll<HTMLElement>('[role=tabpanel]'),panel=>panel.offsetHeight);
@@ -47,14 +87,15 @@ export function SessionPager({pages,initial=0}:{pages:SessionPage[];initial?:num
     if(e.pointerType==='mouse' && !(e.buttons&1)){finish(e);return;}
     const el=e.currentTarget, dx=e.clientX-g.x, dy=e.clientY-g.y;
     if(!g.dragging){
-      if(Math.max(Math.abs(dx),Math.abs(dy))<6)return;
-      if(Math.abs(dy)>Math.abs(dx)){delete el.dataset.pressed;gesture.current=null;return;}
-      el.setPointerCapture(e.pointerId);
+      if(g.onSwitch ? Math.abs(dx)<3 : Math.max(Math.abs(dx),Math.abs(dy))<6)return;
+      if(!g.onSwitch && Math.abs(dy)>Math.abs(dx)){gesture.current=null;return;}
+      if(!g.onSwitch)el.setPointerCapture(e.pointerId);
       g.dragging=true;
       el.dataset.dragging='';
     }
     const position=g.onSwitch ? (e.clientX-g.left)/g.width*pages.length-.5 : index-dx/g.width;
     const bounded=clamp(position);
+    control.current?.(bounded,true);
     // Small resistance at each end. No React renders on pointermove.
     const a=Math.floor(bounded), b=Math.ceil(bounded);
     windowRef.current!.style.height=g.heights[a]+(g.heights[b]-g.heights[a])*(bounded-a)+'px';
@@ -67,25 +108,30 @@ export function SessionPager({pages,initial=0}:{pages:SessionPage[];initial?:num
     if(!g || g.id!==e.pointerId)return;
     gesture.current=null;
     delete e.currentTarget.dataset.pressed;
-    if(!g.dragging)return;
+    if(!g.dragging && !g.onSwitch)return;
     const el=e.currentTarget;
     delete el.dataset.dragging;
     el.style.removeProperty('--position');
     el.style.removeProperty('--shine');
-    windowRef.current!.style.height=g.heights[index]+'px';
-    if(e.type!=='pointerup')return;
     const dx=e.clientX-g.x;
     const flick=Math.abs(dx)>22 && Math.abs(dx)/(e.timeStamp-g.time || 1)>.38;
-    if(g.onSwitch)setIndex(clamp(Math.floor((e.clientX-g.left)/g.width*pages.length)));
-    else if(flick || Math.abs(dx)>g.width*.22)setIndex(clamp(index-Math.sign(dx)));
+    let next=index;
+    if(e.type==='pointerup'){
+      if(g.onSwitch)next=clamp(Math.floor((e.clientX-g.left)/g.width*pages.length));
+      else if(flick || Math.abs(dx)>g.width*.22)next=clamp(index-Math.sign(dx));
+    }
+    control.current?.(next,false);
+    windowRef.current!.style.height=g.heights[next]+'px';
+    setIndex(next);
   }
 
   if(!pages.length)return null;
   if(!last)return <div className="agenda">{pages[0].content}</div>;
   return <div className="agenda session-pager" style={{'--count':pages.length,'--selected':index} as CSSProperties}
     onPointerDown={start} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={e=>{if(e.target===e.currentTarget)finish(e);}}>
-    <div className="session-switch" role="tablist" aria-label="Расписание сессии">
-      {pages.map(({label},i)=><button type="button" key={label} style={{"--i":i} as CSSProperties} role="tab" id={id+'-tab-'+i}
+    <div className="session-switch" data-glass-host="" role="tablist" aria-label="Расписание сессии">
+      {Lens && <Lens value={index} control={control}/>}
+      {pages.map(({label},i)=><button type="button" key={label} role="tab" id={id+'-tab-'+i}
         aria-controls={id+'-panel-'+i} aria-selected={index===i} tabIndex={index===i?0:-1}
         onClick={()=>setIndex(i)}
         onKeyDown={e=>{
@@ -94,10 +140,7 @@ export function SessionPager({pages,initial=0}:{pages:SessionPage[];initial?:num
           e.preventDefault();setIndex(to);
           document.getElementById(id+'-tab-'+to)?.focus({preventScroll:true});
         }}><span>{label}</span></button>)}
-      <div className="session-lens" aria-hidden="true"
-        onTransitionRun={e=>{if(e.target===e.currentTarget)e.currentTarget.dataset.moving='';}}
-        onTransitionEnd={e=>{if(e.target===e.currentTarget)delete e.currentTarget.dataset.moving;}}
-        onTransitionCancel={e=>{if(e.target===e.currentTarget)delete e.currentTarget.dataset.moving;}}>
+      <div className="session-lens" aria-hidden="true">
         <div className="session-glass"/>
       </div>
     </div>

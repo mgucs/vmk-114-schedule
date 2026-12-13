@@ -1,8 +1,9 @@
 import {isCurrent} from '@/lib/session-state';
 import {useState, type ReactNode} from 'react';
-import {ArrowUpRight} from 'lucide-react';
+import {ArrowDown, ArrowUpRight, BookOpen, Clock3, MapPin, Snowflake, Sun} from 'lucide-react';
 import {SessionPager, type SessionPage} from './session-pager';
-import {ExamQuestions} from './exam-questions';
+import './session.css';
+import {ExamQuestions, questionsFor} from './exam-questions';
 import {announcedSession, announcedTime, announcedType} from '../lib/announced-credits.mjs';
 
 export type Exam = {date:string; time:string; room:string; subject:string; lecturer:string};
@@ -22,38 +23,73 @@ const cap = (s:string) => s[0].toUpperCase()+s.slice(1);
 
 type Item = {kind:'exam'|'credit'; date:string; time:string; room:string; subject:string; people:string[]};
 
-// Only a session of the current academic year is the real one; older ones are kept for comparison.
-
-
 type Props = {session:Session|null; archive:Session[]; lecturers?:Record<string,string>; subjects?:string[]; group:string; today:string; academicYear:number; classesEnd:string;
   room:(name:string, date:string, start:string)=>ReactNode; teacher:(name:string)=>ReactNode};
 
 // Subject names differ slightly between files ("Математический анализ I"); compare by the first letters.
 const key = (s:string) => s.toLowerCase().replace(/ё/g,'е').replace(/[^а-я]/g,'').slice(0, 12);
 
-type AgendaProps = Pick<Props,'room'|'today'> & {entries:ReturnType<typeof announcedSession>};
+type AgendaItem = Item & {note?:string; announced?:boolean};
+const monthName = (date:string) => cap(new Date(date+'T12:00:00Z').toLocaleDateString('ru-RU',{month:'long', timeZone:'UTC'}));
+const weekday = (date:string) => new Date(date+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'short',timeZone:'UTC'});
+const byTime = (a:Item,b:Item) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time);
 
-function AnnouncedDays({entries,today,room,label}:AgendaProps & {label?:string}) {
+function AgendaDays({entries,today,room,teacher,label,archived=false}:Pick<Props,'room'|'teacher'|'today'> & {
+  entries:AgendaItem[]; label?:string; archived?:boolean;
+}) {
   const dates = [...new Set(entries.map(e=>e.date))];
-  const month = new Date(dates[0]+'T12:00:00Z').toLocaleDateString('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'});
-  return <>
-    <div className="agenda-head"><h2>{label ? label+' · ' : ''}{cap(month)}</h2><small>По объявлению</small></div>
-    <div className="agenda-list">{dates.map(date=><section className="agenda-day" key={date} aria-current={date===today?'date':undefined}>
-      <h3><time dateTime={date} aria-label={longDate(date)}>
-        <span>{new Date(date+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'short',timeZone:'UTC'})}</span>
-        {Number(date.slice(-2))}
-      </time></h3>
-      <ul>{entries.filter(e=>e.date===date).map(e=><li key={e.time+e.subject}>
-        <div className="agenda-body">
-          <span className="agenda-time">{announcedTime(e)}</span>
-          <strong>{e.subject}</strong>
-          {e.teacher && <small>{e.teacher}</small>}
-          {(e.retake || e.note) && <small>{e.retake ? announcedType(e) : e.note}</small>}
+  const nearest = !archived && dates.find(d=>d>=today);
+  const months = [...new Set(dates.map(d=>d.slice(0,7)))];
+  const exams = dates.filter(d=>entries.some(e=>e.date===d && e.kind==='exam'));
+  return <div className="agenda-days">
+    {months.map(month=>{
+      const days=dates.filter(d=>d.startsWith(month));
+      return <section key={month}>
+        <div className="agenda-head">
+          <h2>{label && label+' · '}{monthName(days[0])} <span>{month.slice(0,4)}</span></h2>
+          {nearest && days.includes(nearest) && <small><Clock3 size={14} aria-hidden="true"/>{inDays(daysBetween(today,nearest))}</small>}
         </div>
-        {e.room && <div className="agenda-room">{room(e.room,date,e.time)}</div>}
-      </li>)}</ul>
-    </section>)}</div>
-  </>;
+        <div className="agenda-list">{days.map(date=>{
+          const i=exams.indexOf(date);
+          const gap=i>0 ? daysBetween(exams[i-1],date)-1 : 0;
+          return <section className="agenda-day" key={date} data-next={date===nearest || undefined}
+            data-past={!archived && date<today || undefined} aria-current={date===today?'date':undefined}>
+            {gap>0 && !archived && <div className="agenda-gap">{gap} {plural(gap,['день','дня','дней'])} на подготовку</div>}
+            <h3><time dateTime={date} aria-label={longDate(date)}>
+              <span>{weekday(date)}</span>{Number(date.slice(-2))}
+            </time></h3>
+            <ul>{entries.filter(e=>e.date===date).map((e,n)=><li key={e.time+e.subject+n}>
+              <div className="agenda-when">
+                <span className="agenda-time">{e.time || 'Время уточняется'}</span>
+                {e.room && <div className="agenda-room"><MapPin size={13} aria-hidden="true"/>{room(e.room,date,e.time)}</div>}
+              </div>
+              <strong>{e.subject}</strong>
+              {(e.people.length>0 || e.note) && <div className="agenda-detail">
+                {e.people.map((person,j)=><span key={person+j}>{j>0 && ', '}{e.announced ? person : teacher(person)}</span>)}
+                {e.note && <span>{e.people.length>0 && ' · '}{e.note}</span>}
+              </div>}
+            </li>)}</ul>
+          </section>;
+        })}</div>
+      </section>;
+    })}
+    {entries.some(e=>e.announced) && <p className="agenda-source">{entries.every(e=>e.announced) ? 'По объявлению группы' : 'По данным ВМК и объявлениям группы'}</p>}
+  </div>;
+}
+
+function SessionHeader({year,season,questions=false}:{year:number; season:string; questions?:boolean}) {
+  const SeasonIcon = season==='winter' ? Snowflake : Sun;
+  function showQuestions(){
+    const heading=document.getElementById('exam-questions-title');
+    heading?.focus({preventScroll:true});
+    heading?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  }
+  return <header className="session-heading">
+    <div><h1 className="session-title">Сессия</h1>
+      <p><SeasonIcon size={15} aria-hidden="true"/>{cap(short[season] || season)} {year}/{String(year+1).slice(-2)}</p>
+    </div>
+    {questions && <button className="session-books" onClick={showQuestions}><BookOpen size={16}/>Билеты<ArrowDown size={14}/></button>}
+  </header>;
 }
 
 export function SessionView({session, archive, lecturers = {}, subjects = [], group, today, academicYear, classesEnd, room, teacher}:Props) {
@@ -66,7 +102,7 @@ export function SessionView({session, archive, lecturers = {}, subjects = [], gr
   const [shown, setShown] = useState('');
   const archived = past.find(s => s.title===shown);
   const compare = (active?:Session) => past.length > 0 && <div className="session-compare">
-    <span>Для сравнения:</span>{past.map(s => <button key={s.title} aria-pressed={s===active} onClick={()=>setShown(s.title===shown ? '' : s.title)}>{short[s.season] || s.season} {years(s)}</button>)}
+    <span>Архив</span>{past.map(s => <button key={s.title} aria-pressed={s===active} onClick={()=>setShown(s.title===shown ? '' : s.title)}>{short[s.season] || s.season} {years(s)}</button>)}
   </div>;
 
   // Until the list for this session is out: last time's list for the same session, checked against this term's timetable.
@@ -84,14 +120,16 @@ export function SessionView({session, archive, lecturers = {}, subjects = [], gr
     </li>)}</ul>
   </section>;
 
-  if (group.startsWith("2")) return <section className="session"><h1 className="session-title">Сессия</h1><div className="session-empty"><p>Для второго курса расписание сессии пока не подключено.</p><a href="https://cs.msu.ru/studies/exams" target="_blank" rel="noreferrer">Расписание экзаменов на сайте ВМК ↗</a></div></section>;
+  if (group.startsWith("2")) return <section className="session"><SessionHeader season={coming} year={academicYear}/><div className="session-empty"><p>Для второго курса расписание сессии пока не подключено.</p><a href="https://cs.msu.ru/studies/exams" target="_blank" rel="noreferrer">Расписание экзаменов на сайте ВМК ↗</a></div></section>;
 
+  const season = current?.season || coming;
+  const questions = questionsFor(group,academicYear,season);
   const official=current ? itemsOf(current,group,lecturers) : [];
   const history = (data:Session) => <div className="session-history">
     <h2>{seasons[data.season]} {years(data)}</h2>
-    <p className="session-note">Архив сессии. Даты приведены для сравнения.</p>
+    <p className="session-note">Прошлая сессия · даты для сравнения</p>
     {compare(data)}
-    <SessionDays items={itemsOf(data,group)} live={false} today={today} teacher={teacher} room={room}/>
+    {data.exams[group]?.length || data.credits[group]?.length ? <AgendaDays entries={itemsOf(data,group)} archived today={today} teacher={teacher} room={room}/> : <p className="session-muted">В архиве нет расписания этой группы.</p>}
     <SessionInfo view={data} group={group} teacher={teacher}/>
   </div>;
 
@@ -101,11 +139,14 @@ export function SessionView({session, archive, lecturers = {}, subjects = [], gr
     {label:'Экзамены', items:groupAgenda.filter(e=>e.exam), official:official.filter(e=>e.kind==='exam')},
     {label:'Комиссии', items:groupAgenda.filter(e=>e.commission), official:[]},
   ].filter(t=>t.items.length || t.official.length);
-  const pages:SessionPage[] = categories.map(t=>({label:t.label,content:<>
-    {t.official.length>0 && <SessionDays items={t.official} live today={today} teacher={teacher} room={room}/>}
-    {t.items.length>0 && <AnnouncedDays entries={t.items} today={today} room={room}
-      label={categories.length===1 && !past.length ? t.label : undefined}/>}
-  </>}));
+  const pages:SessionPage[] = categories.map(t=>{
+    const announced=t.items.map((e):AgendaItem=>({
+      date:e.date,time:announcedTime(e),room:e.room || '',subject:e.subject,kind:e.exam?'exam':'credit',
+      people:e.teacher?[e.teacher]:[],note:e.retake ? announcedType(e) : e.note,announced:true,
+    }));
+    return {label:t.label,content:<AgendaDays entries={[...t.official,...announced].sort(byTime)}
+      today={today} teacher={teacher} room={room} label={categories.length===1 && !past.length ? t.label : undefined}/>};
+  });
   const archiveTab=pages.length===1 && !!past.length;
   if(archiveTab)pages.push({label:'Архив',content:history(archived || past[0])});
   const dates=categories.flatMap((t,i)=>[...t.items,...t.official].map(e=>({date:e.date,i}))).sort((a,b)=>a.date.localeCompare(b.date));
@@ -117,9 +158,9 @@ export function SessionView({session, archive, lecturers = {}, subjects = [], gr
     {history(archived)}
   </section>;
   return <section className="session">
-    <h1 className="session-title">{current ? seasons[current.season]+' '+years(current) : 'Сессия'}</h1>
+    <SessionHeader season={season} year={academicYear} questions={questions.length>0}/>
     <SessionPager key={group+pages.map(p=>p.label).join()} pages={pages} initial={initial}/>
-    <ExamQuestions group={group} year={academicYear} season={current?.season || coming}/>
+    <ExamQuestions lists={questions}/>
     {!archiveTab && compare()}
     {current ? <>
       {!pages.length && <p className="session-muted">В расписании сессии нет группы {group}. Проверь оригинальные файлы ниже.</p>}
@@ -141,40 +182,7 @@ function itemsOf(view:Session,group:string,lecturers:Record<string,string>={}):I
     ...(view.exams[group] || []).map(e => { const who = e.lecturer || lecturers[key(e.subject)] || '';
       return {kind:'exam' as const, date:e.date, time:e.time, room:e.room, subject:e.subject, people:who ? [who] : []}; }),
     ...(view.credits[group] || []).map(c => ({kind:'credit' as const, date:c.date, time:c.time, room:c.room, subject:c.subject, people:c.teachers})),
-  ].sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
-}
-
-function SessionDays({items,live,today,room,teacher}:Pick<Props,'today'|'room'|'teacher'> & {items:Item[];live:boolean}) {
-  const next = live ? items.find(i => i.date >= today) : undefined;
-  const days = [...new Set(items.map(i => i.date))];
-  return <div className={live ? undefined : "archived"}>
-    {next && <div className="session-next">
-      <b>{inDays(daysBetween(today, next.date))}</b>
-      <span>{next.kind==='exam' ? 'Экзамен' : 'Зачёт'} · {next.subject}{next.time ? `, ${next.time}` : ''}</span>
-    </div>}
-    {!items.length && <p className="session-muted">В архиве нет расписания этой группы.</p>}
-    {days.map(date => <section className="session-day" key={date}>
-      <h2>{cap(longDate(date))}
-        {live && date >= today && <span> · {inDays(daysBetween(today, date))}</span>}
-        {(() => {
-          // Days to prepare: counted from the previous exam, not from credits.
-          const prev = [...items].reverse().find(i => i.kind==='exam' && i.date < date);
-          if (!prev || !items.some(i => i.date===date && i.kind==='exam')) return null;
-          const n = daysBetween(prev.date, date);
-          return <span className="session-gap"> · {n} {plural(n,['день','дня','дней'])} после прошлого экзамена</span>;
-        })()}
-      </h2>
-      {items.filter(i => i.date===date).map((i, n) => <article key={n} className={`session-item ${i.kind} ${live && date < today ? 'past' : ''}`}>
-        <span className="session-time">{i.time || '—'}</span>
-        <div className="session-body">
-          <span className="session-kind">{i.kind==='exam' ? 'Экзамен' : 'Зачёт'}</span>
-          <h3>{i.subject}</h3>
-          {i.people.length > 0 && <p>{i.people.map((p, m) => <span key={p}>{m > 0 && ', '}{teacher(p)}</span>)}</p>}
-        </div>
-        {i.room && <span className="session-room">{room(i.room, date, i.time)}</span>}
-      </article>)}
-    </section>)}
-  </div>;
+  ].sort(byTime);
 }
 
 function SessionInfo({view,group,teacher}:Pick<Props,'group'|'teacher'> & {view:Session}) {

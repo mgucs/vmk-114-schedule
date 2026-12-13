@@ -1,0 +1,147 @@
+.session-heading {display:flex; align-items:center; justify-content:space-between; gap:12px;}
+.session-heading p,.session-books,.agenda-head small,.agenda-room,.exam-question-subject header {
+  display:flex; align-items:center; gap:6px;
+}
+.session-heading p {margin:4px 0 0; color:var(--muted-foreground); font-size:14px; font-weight:500; line-height:1.35;}
+.session-heading p svg,.question-symbol {color:var(--accent-ink);}
+.session-books {
+  padding:0 12px; min-height:38px; border:1px solid var(--hair-strong); border-radius:24px;
+  color:var(--foreground); font-size:13px; font-weight:600; background:var(--card); cursor:pointer;
+}
+.session-books svg:last-child {color:var(--muted-foreground);}
+.session-main .session {--date-w:clamp(44px,12.6vw,54px); --rail:clamp(10px,3vw,16px);}
+.agenda-head {display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:4px 10px; margin:21px 2px 13px;}
+.agenda-head h2 {margin:0; font-size:21px; line-height:1.16; font-weight:650; letter-spacing:-.03em;}
+.agenda-head h2 span {font-weight:500; color:var(--muted-foreground);}
+.agenda-head small {font-size:13px; font-weight:550; color:var(--accent-ink);}
+.agenda-day {
+  position:relative; display:grid; grid-template-columns:var(--date-w) minmax(0,1fr);
+  column-gap:var(--rail); align-items:start;
+}
+.agenda-day + .agenda-day {padding-top:10px;}
+.agenda-day h3 {
+  position:relative; margin:6px 0 0; font-weight:650; line-height:1; font-variant-numeric:tabular-nums;
+  text-align:center; font-size:24px; letter-spacing:-.045em;
+}
+.agenda-day time {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  height:var(--date-w); border-radius:50%;
+}
+.agenda-day time span {
+  font-size:10px; line-height:1; letter-spacing:.075em; font-weight:650; text-transform:uppercase;
+  margin:2px 0; color:var(--muted-foreground);
+}
+.agenda-day:not(:last-child) h3 {align-self:stretch;}
+.agenda-day:not(:last-child) h3::after {
+  content:""; position:absolute; top:calc(var(--date-w) + 8px); bottom:-8px; width:1px; background:var(--hair-strong); left:50%;
+}
+.agenda-day[data-next] time {background:var(--lecture-soft,var(--muted));}
+.agenda-day[data-next] time,.agenda-day[data-next] time span {color:var(--accent-ink);}
+.agenda-day ul {padding:0 15px; margin:0; background:var(--card); border:1px solid var(--hair); list-style:none; border-radius:20px;}
+.agenda-day li {display:grid; gap:4px; padding:13px 0 15px;}
+.agenda-day li + li {border-top:1px solid var(--hair-strong);}
+.agenda-when {display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:4px;}
+.agenda-time {font-size:14px; color:var(--accent-ink); font-weight:650; letter-spacing:-.015em; font-variant-numeric:tabular-nums;}
+.agenda-room {position:relative; gap:0;}
+.agenda-room svg {position:absolute; left:8px; top:50%; transform:translateY(-50%); pointer-events:none; z-index:1;}
+.session .agenda-room .room {
+  padding:5px 9px 5px 25px; border-radius:999px; font-size:13px; font-weight:600; line-height:1.18;
+  background:color-mix(in srgb,var(--foreground) 7%,transparent); white-space:normal; overflow-wrap:anywhere; text-align:left;
+}
+.agenda-room button::after {content:""; position:absolute; inset:-7px -4px;}
+.agenda-day li strong {font-size:clamp(16px,4.4vw,19px); line-height:1.2; font-weight:650; letter-spacing:-.025em; overflow-wrap:anywhere;}
+.agenda-detail {font-size:13px; line-height:1.35; color:var(--muted-foreground); overflow-wrap:anywhere;}
+.agenda-detail .teacher-name {font-size:inherit;}
+.agenda-gap {grid-column:2; margin:0 0 9px 14px; font-size:12px; color:var(--muted-foreground);}
+.agenda-gap + h3::before {
+  content:""; position:absolute; height:24px; left:50%; width:1px; top:-32px; background:var(--hair-strong);
+}
+.agenda-day[data-past] :is(strong,time,.agenda-time) {color:var(--muted-foreground);}
+.agenda-source {font-size:12px; color:var(--muted-foreground); margin:10px 0 0 calc(var(--date-w) + var(--rail) + 14px);}
+#exam-questions-title {scroll-margin-top:22px; outline:none;}
+.exam-question-subject header {gap:11px; padding:4px 0 14px;}
+.exam-question-subject header p {margin:2px 0 0;}
+.question-symbol {display:grid; place-items:center; flex-shrink:0; height:38px; width:38px; border-radius:50%; background:var(--muted);}
+.exam-question-subject summary {font-size:14px;}
+.exam-question-subject details[open] summary {color:var(--accent-ink);}
+.exam-question-subject details[open] ol {padding-block:5px;}
+.session .session-history > h2 {font-size:21px; margin-top:20px;}
+.session-history .session-note {background:none; padding:0; margin-top:4px;}
+.session .session-empty {margin-top:22px; padding:18px; border:1px solid var(--hair); border-radius:20px;}
+.session-empty a {color:var(--accent-ink); font-weight:600;}
+@media (max-width:360px) {
+  .session-main .session {--date-w:42px;--rail:8px;}
+  .agenda-day ul {padding-inline:11px;}
+  .agenda-time,.agenda-detail {font-size:12.5px;}
+  .agenda-day h3 {font-size:21px;}
+  .agenda-head h2 {font-size:19px;}
+  .agenda-head small {font-size:12px;}
+  .session .agenda-room .room {font-size:12px; padding-left:22px;}
+  .agenda-room svg {left:6px;}
+}
+@media (min-width:620px) {
+  .agenda-day ul {padding-inline:20px;}
+  .agenda-day li {position:relative; padding-right:110px;}
+  .agenda-room {position:absolute; max-width:110px; right:0; top:50%; transform:translateY(-50%);}
+  .session .agenda-room .room {padding-block:7px; font-size:14px;}
+}
+
+/* Clear faces over the campus photograph. Keep contrast local to the type and the edges. */
+[data-style=glass] .session-main .session {
+  --ink:color-mix(in srgb,var(--foreground) 78%,var(--muted-foreground));
+  --face:color-mix(in srgb,var(--background) 34%,transparent);
+  --edge:inset 0 0 0 1px #ffffff18,inset 0 1px 0 #ffffff17,0 6px 16px -12px #020e2055;
+  --glint:linear-gradient(140deg,#ffffff10,transparent 35%,transparent 75%,#ffffff05);
+  padding-top:0;
+}
+[data-style=glass][data-scheme=light] .session-main .session {
+  --face:color-mix(in srgb,var(--card) 48%,transparent);
+  --edge:inset 0 0 0 1px #39485e17,inset 0 1.5px 0 #ffffffaa,0 7px 18px -14px #2b456933;
+  --glint:linear-gradient(140deg,#ffffff5c,transparent 38%,transparent 75%,#ffffff28);
+}
+[data-style=glass] .session-heading p {font-size:13px;}
+[data-style=glass] .session-heading p svg {color:var(--muted-foreground);}
+[data-style=glass] .session-books {
+  background:var(--glint),var(--face); box-shadow:var(--edge); border:0;
+  transition:transform .16s ease-out; padding-inline:14px; min-height:40px;
+}
+[data-style=glass] .session-books svg:first-child {color:var(--accent-ink);}
+[data-style=glass] .session :is(.agenda-day ul,.exam-question-subject,.session-empty) {
+  border-radius:22px; background:var(--glint),var(--face); box-shadow:var(--edge); border:0;
+}
+[data-style=glass] .agenda-day[data-next] ul {
+  background:linear-gradient(120deg,color-mix(in srgb,var(--accent-ink) 10%,transparent),transparent 80%),var(--face);
+  box-shadow:var(--edge),inset 0 0 0 1px color-mix(in srgb,var(--accent-ink) 24%,transparent);
+}
+[data-style=glass] .agenda-day[data-next] time {
+  background:radial-gradient(ellipse at 32% -10%,#ffffff40,transparent 50%),color-mix(in srgb,var(--accent-ink) 12%,transparent);
+  box-shadow:inset 0 1px 1px #ffffff6b,inset 0 0 0 1px color-mix(in srgb,var(--accent-ink) 50%,transparent),
+    inset 0 -3px 6px #ffffff0f,0 4px 12px -6px #030e2450;
+}
+[data-style=glass] .agenda-detail {color:color-mix(in srgb,var(--foreground) 35%,var(--muted-foreground));}
+[data-style=glass] .agenda-room .room {box-shadow:inset 0 0 0 1px var(--hair);transition:transform .14s;}
+[data-style=glass] .agenda-room svg {color:var(--ink);}
+[data-style=glass] .agenda-day li + li {border-color:color-mix(in srgb,var(--foreground) 13%,transparent);}
+[data-style=glass] .exam-question-subject {padding:14px 16px 6px;}
+[data-style=glass] .exam-question-subject .question-symbol {background:var(--glint); box-shadow:var(--edge);}
+[data-style=glass] .exam-question-subject summary {min-height:48px;}
+[data-style=glass] .exam-question-subject details[open] ol {background:color-mix(in srgb,var(--background) 62%,transparent); border-radius:14px; padding:10px 12px 10px 38px;}
+[data-style=glass] .session-compare button {background:var(--face);box-shadow:var(--edge);border:0;min-height:34px;}
+[data-style=glass] .session-compare button[aria-pressed=true] {color:var(--accent-ink);box-shadow:inset 0 0 0 1px currentColor;}
+[data-style=glass] .session-compare {margin-block:14px;}
+@media (min-width:620px) {
+  [data-style=glass][data-scheme=dark] .session-main .session {
+    --face:color-mix(in srgb,var(--background) 57%,transparent);
+    text-shadow:0 1px 5px #06142780;
+  }
+  [data-style=glass][data-scheme=light] .session-main .session {--face:color-mix(in srgb,var(--card) 68%,transparent);}
+}
+@media (prefers-reduced-motion:no-preference) {
+  [data-style=glass] .session-books:active {transform:scale(1.055);background:transparent;}
+  [data-style=glass] .agenda-room:has(button:active) {transform:scale(1.06);}
+}
+@media (prefers-reduced-transparency:reduce),(forced-colors:active) {
+  [data-style=glass] .session :is(.agenda-day ul,.exam-question-subject,.session-empty,.session-books,.session-switch) {
+    background:var(--card);border:1px solid var(--hair-strong);
+  }
+}

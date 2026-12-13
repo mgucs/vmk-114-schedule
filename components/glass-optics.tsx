@@ -3,7 +3,7 @@ import {useEffect, useRef} from 'react';
 const NS = 'http://www.w3.org/2000/svg';
 // Refraction is for the glass chrome that stays in place. Lesson cards move with every swipe:
 // displacing their backdrop each frame is what made swipes stutter, so they keep plain frosted glass.
-const surfaces = '.shell > .dock, .header-actions, .heading .view-switch, .session-glass';
+const surfaces = '.shell > .dock, .header-actions, .heading .view-switch';
 // «Жидкое стекло» (the slider) as 0…1: how clear the glass is and how strongly it bends what is behind.
 export const liquidLevel = () => {
   const value = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--lg'));
@@ -82,11 +82,10 @@ export function GlassOptics() {
       const level = liquidLevel();
       const radius = parseFloat(getComputedStyle(el).borderRadius) || 24;
       // Clearer glass bends more and over a wider rim.
-      const lens = el.classList.contains('session-glass');
-      const band = lens ? 9 : Math.round(12 + level * 14), scale = lens ? 3 + level * 3 : Math.round(14 + level * 30);
-      const key = `${lens?'drop':'edge'}:${width}:${height}:${radius}:${band}:${scale}`;
+      const band = Math.round(12 + level * 14), scale = Math.round(14 + level * 30);
+      const key = `edge:${width}:${height}:${radius}:${band}:${scale}`;
       if (sizes.get(el) === key) return;
-      const map = displacementMap(lens ? 'drop' : 'edge', width, height, radius, band);
+      const map = displacementMap('edge', width, height, radius, band);
       if (!map) return;
       let filter = filters.get(el);
       if (!filter) {
