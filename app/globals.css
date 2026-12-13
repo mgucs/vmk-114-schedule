@@ -810,6 +810,9 @@ h1 .h-month { display:none; }
 .credit-day li[data-subject=algebra] { --credit-color:#d87569; }
 .credit-day li[data-subject=analysis] { --credit-color:#43a784; }
 .credit-day li[data-subject=safety] { --credit-color:#ad76ca; }
+.credit-day li[data-subject=english] { --credit-color:#6898b6; }
+.credit-room { font-size:12px; font-weight:650; }
+.credit-day small { overflow-wrap:anywhere; }
 .credit-day li[data-subject=retake] { --credit-color:#d99837; }
 .credit-day strong { font-size:13px; font-weight:650; overflow-wrap:anywhere; }
 .credit-time, .credit-day small { color:var(--muted-foreground); font-size:11px; font-weight:600; }

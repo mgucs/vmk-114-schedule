@@ -19,7 +19,7 @@ import {UpdateEntry, pdfsAfter, changeLabels, type Change} from '@/components/ch
 import {weekDates} from '@/lib/term-stats.mjs';
 import {eventsOn} from '@/lib/events.mjs';
 import {applyAnnouncedLessons} from '@/lib/announced-lessons.mjs';
-import {announcedCredits, announcedTime, announcedType} from '@/lib/announced-credits.mjs';
+import {announcedCredits, announcedRoom, announcedTime, announcedType} from '@/lib/announced-credits.mjs';
 import {AbsenceButton, AbsenceHistory, absenceDays, absenceId, useAbsences} from '@/components/attendance';
 import {SnapPager, type PagerHandle} from '@/components/snap-pager';
 import {LiveDay, setLiveDay} from '@/components/live-day';
@@ -224,7 +224,7 @@ export default function Home() {
   const changeFor = (id:string) => recent.find(c=>c.id===id);
   const subgroups=useSubgroups(data.lessons,groupName);
   const homework=useHomework(groupName,(date)=>{setView('day');go(date);});
-  const calendar=useCalendarExport(data,subgroups.selected);
+  const calendar=useCalendarExport(data,subgroups.selected,groupCredits);
   const appIcon=useIconPicker();
   // Search looks at the current teaching week; on Sunday that is the coming one.
   const searchWeek=Array.from({length:6},(_,i)=>addDays(today,i-weekday(today)+(weekday(today)===6?7:0)));
@@ -375,8 +375,8 @@ export default function Home() {
   function eventLines(date:string) {
     return [
       ...eventsOn(groupName,date).map(e=><p key={e.title} className={`event-line ${e.kind}`}>{e.title}</p>),
-      ...groupCredits.filter(e=>e.date===date).map(e=><p key={e.time} className={`event-line ${e.retake ? 'colloquium' : 'credit'}`}>
-        <span>{announcedTime(e)} · {announcedType(e)} · {e.subject}{e.note && ` (${e.note})`}<small>По объявлению группы</small></span>
+      ...groupCredits.filter(e=>e.date===date).map(e=><p key={e.time} className={`event-line ${e.retake || e.commission ? 'colloquium' : 'credit'}`}>
+        <span>{announcedTime(e)} · {announcedType(e)} · {e.subject}{e.note && ` (${e.note})`}<small>{[announcedRoom(e), e.teacher, 'По объявлению группы'].filter(Boolean).join(' · ')}</small></span>
       </p>),
     ];
   }

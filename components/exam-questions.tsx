@@ -10,9 +10,9 @@ export function ExamQuestions({group, year, season}:{group:string;year:number;se
     {lists.map(({subject,semester,sections})=><section className="exam-question-subject" key={subject}>
       <h3>{subject}</h3>
       <p>{semester}-й семестр · {sections.reduce((total,section)=>total+section.questions.length,0)} вопросов</p>
-      {sections.map(({title,questions})=><details key={title}>
-        <summary><span>{title}</span><small>{questions.length}</small><ChevronDown size={17} aria-hidden="true"/></summary>
-        <ol>{questions.map(question=><li key={question}>{question}</li>)}</ol>
+      {sections.map(({title,questions,start})=><details key={title}>
+        <summary><span>{title}</span><small>{start ? `${start}–${start+questions.length-1}` : questions.length}</small><ChevronDown size={17} aria-hidden="true"/></summary>
+        <ol start={start}>{questions.map(question=><li key={question}>{question}</li>)}</ol>
       </details>)}
     </section>)}
   </section>;

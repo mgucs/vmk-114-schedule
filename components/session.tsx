@@ -2,7 +2,7 @@ import {isCurrent} from '@/lib/session-state';
 import {useState, type ReactNode} from 'react';
 import {ArrowUpRight} from 'lucide-react';
 import {ExamQuestions} from './exam-questions';
-import {announcedCredits, announcedTime, announcedType} from '../lib/announced-credits.mjs';
+import {announcedCredits, announcedRoom, announcedTime, announcedType} from '../lib/announced-credits.mjs';
 
 export type Exam = {date:string; time:string; room:string; subject:string; lecturer:string};
 export type Credit = {date:string; time:string; room:string; subject:string; teachers:string[]};
@@ -32,19 +32,30 @@ const key = (s:string) => s.toLowerCase().replace(/ё/g,'е').replace(/[^а-я]/
 
 function GroupCreditSchedule({entries,today}:{entries:ReturnType<typeof announcedCredits>;today:string}) {
   if (!entries.length) return null;
+  return <>
+    <CreditBlock entries={entries.filter(e=>!e.commission)} today={today}/>
+    <CreditBlock entries={entries.filter(e=>e.commission)} today={today} commissions/>
+  </>;
+}
+
+function CreditBlock({entries,today,commissions=false}:{entries:ReturnType<typeof announcedCredits>;today:string;commissions?:boolean}) {
+  if (!entries.length) return null;
   const days = [...new Set(entries.map(entry=>entry.date))];
-  const week = entries.some(entry=>!entry.retake);
-  const colors:Record<string,string> = {'Линейная алгебра':'algebra','ЭВМ':'computing','Математический анализ':'analysis','БЖД':'safety'};
-  return <section className="credit-week" aria-label="По объявлению группы">
+  const colors:Record<string,string> = {'Алгебра и геометрия':'algebra','Английский язык':'english','Математический анализ':'analysis','БЖД':'safety'};
+  const title = commissions ? 'Комиссии' : entries.every(e=>e.retake) ? 'Пересдача' : 'Зачётная неделя';
+  const range = days.length>1 ? Number(days[0].slice(-2))+'–'+Number(days.at(-1)!.slice(-2)) : Number(days[0].slice(-2));
+  return <section className="credit-week" aria-label={title}>
     <header className="credit-week-header">
-      <h2>{week ? 'Зачётная неделя' : 'Дополнительно для группы 114'}</h2>
-      <p>{week ? '21–26 декабря · ' : ''}По объявлению группы 114</p>
+      <h2>{title}</h2>
+      <p>{range} декабря · {commissions ? '1-й курс · группа 114' : 'По объявлению группы 114'}</p>
     </header>
     <div className="credit-week-grid">{days.map(date=><section className="credit-day" key={date} aria-current={date===today ? 'date' : undefined}>
       <h3><time dateTime={date}>{cap(longDate(date))}</time></h3>
       <ul>{entries.filter(entry=>entry.date===date).map(entry=><li key={entry.time} data-subject={entry.retake ? 'retake' : colors[entry.subject]}>
         <span className="credit-time">{announcedTime(entry)}</span>
         <strong>{entry.subject}</strong>
+        {entry.room && <span className="credit-room">{announcedRoom(entry)}</span>}
+        {entry.teacher && <small>{entry.teacher}</small>}
         {(entry.retake || entry.note) && <small>{entry.retake ? announcedType(entry) : entry.note}</small>}
       </li>)}</ul>
     </section>)}</div>

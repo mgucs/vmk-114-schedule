@@ -1,3 +1,4 @@
+import {announcedCredits} from '../lib/announced-credits.mjs';
 import {mkdir,readdir,readFile,unlink,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
@@ -23,8 +24,9 @@ if(validTable(source.schedule)){
   await mkdir(path.join(root,'calendar'),{recursive:true});
   const term=validTerm(source.faculty?.term)?source.faculty.term:null;
   const table=applyAnnouncedLessons(source.schedule);
+  const winter=[source.faculty?.session,...(source.faculty?.archive||[])].find(s=>s?.year===table.year && s.season==='winter');
   for(const group of Object.keys(table.groups))
-    await writeFile(path.join(root,'calendar',group+'.ics'),calendarFile({...groupSchedule(table,group),term},{},new Date(),{events:eventsOf(group),feed:true}));
+    await writeFile(path.join(root,'calendar',group+'.ics'),calendarFile({...groupSchedule(table,group),term},{},new Date(),{events:eventsOf(group),credits:announcedCredits(group,table.year,winter?.credits[group]),feed:true}));
 }
 async function walk(dir){const found=[];for(const item of await readdir(dir,{withFileTypes:true})){const name=path.join(dir,item.name);if(item.isDirectory())found.push(...await walk(name));else found.push(path.relative(root,name).replaceAll('\\','/'));}return found;}
 // Vite's static dependency graph is the offline shell. Dynamic sections and their assets load on first use.

@@ -10,7 +10,7 @@ import type {Session} from './session';
 type Term = {start:string; end:string; odd:boolean}[] | null;
 type Mark = {kind:'exam'|'credit'|'event'; time:string; subject:string; room:string; label?:string; note?:string};
 type Period = {kind:'classes'|'session'|'break'; name:string; start:string; end:string; estimated:boolean};
-type Announced = {date:string; kind:'test'|'colloquium'; title:string; subject:string};
+type Announced = ReturnType<typeof eventsOf>[number];
 
 // Date formatters are made once: making one (toLocaleDateString makes one each call) is slow, and a year of months
 // names a few hundred days.
@@ -48,7 +48,7 @@ function marksOf(sessions:Session[], group:string) {
 function Legend({past, weeks, events}:{past:boolean; weeks:boolean; events:boolean}) {
   return <div className="term-legend">
     {!past && <span><i className="l-classes"/>пары</span>}
-    {events && <span><i className="l-event"/>КР, коллоквиум</span>}
+    {events && <span><i className="l-event"/>события</span>}
     <span><i className="l-credit"/>зачёт</span><span><i className="l-exam"/>экзамен</span>
     <span><i className="l-session"/>сессия</span><span><i className="l-vacation"/>каникулы</span>
     <span><b className="l-holiday">7</b>праздник</span>
@@ -111,7 +111,7 @@ export function TermCalendar({term, sessions, group, today, academicYear, classe
     const marks = marksOf(own, group);
     const groupCredits = announcedCredits(group, year, own.find(s=>s.season==='winter')?.credits[group]);
     for (const e of groupCredits) {
-      const mark:Mark = {kind:e.retake ? 'event' : 'credit', time:announcedTime(e), subject:e.subject, room:'', label:announcedType(e), note:[e.note,'по объявлению группы'].filter(Boolean).join(' · ')};
+      const mark:Mark = {kind:e.retake || e.commission ? 'event' : 'credit', time:announcedTime(e), subject:e.subject, room:e.room || '', label:announcedType(e), note:[e.note,e.teacher,'по объявлению группы'].filter(Boolean).join(' · ')};
       marks.set(e.date, [...(marks.get(e.date) || []), mark].sort((a,b)=>a.time.localeCompare(b.time)));
     }
     // The current year runs to the end of the winter break; a past year is shown whole.
@@ -122,7 +122,7 @@ export function TermCalendar({term, sessions, group, today, academicYear, classe
     // Control works and colloquia the group was told of (lib/events.mjs), within the months shown.
     const end = plus(months.at(-1)!, 32).slice(0,8)+'01';
     const announced = new Map<string, Announced[]>();
-    for (const e of eventsOf(group) as Announced[]) if (e.date >= first && e.date < end) announced.set(e.date, [...(announced.get(e.date) || []), e]);
+    for (const e of eventsOf(group)) if (e.date >= first && e.date < end) announced.set(e.date, [...(announced.get(e.date) || []), e]);
     // Each day: its band (session or vacation), its dot and the colour of its number — worked out when its month is
     // first drawn, then kept.
     const autumn = plan[0];
@@ -191,7 +191,7 @@ export function TermCalendar({term, sessions, group, today, academicYear, classe
     if (!name || /-01-0[2-8]$/.test(d)) continue;
     rows.push(d.endsWith('-01-01') ? {d, title:'Новогодние праздники', note:'1–8 янв', kind:'holiday'} : {d, title:name, note:'', kind:'holiday'});
   }
-  for (const [d, list] of marks) for (const m of list) rows.push({d, title:`${m.label || (m.kind==='exam' ? 'Экзамен' : 'Зачёт')}: ${m.subject}`, note:[m.time,m.note].filter(Boolean).join(' · '), kind:m.kind});
+  for (const [d, list] of marks) for (const m of list) rows.push({d, title:`${m.label || (m.kind==='exam' ? 'Экзамен' : 'Зачёт')}: ${m.subject}`, note:[m.time,m.room && 'ауд. '+m.room,m.note].filter(Boolean).join(' · '), kind:m.kind});
   for (const [d, list] of announced) for (const e of list) rows.push({d, title:e.title, note:'', kind:'event'});
   rows.sort((a,b) => a.d.localeCompare(b.d));
 
