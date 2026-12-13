@@ -2202,6 +2202,8 @@ function createEngine(): GlassEngine | null {
   // A surface keeps one too, for a choice pressed in it (`choice`): the same light with GLOW's
   // `select` values, measured in the choice's own height.
   type Flash = { glow: Spring; spread: Spring; x: number; y: number; hold: number; level: number; small: number; height: number; by: number; key: boolean; choice: boolean; halo: boolean; brief: boolean }
+  /** What counts as a choice inside a surface. */
+  const CHOICES = ':is([role=option],[role=menuitem],[data-glass-item],[data-glass-pick])'
   const flashes = new Map<GlassView, Flash>()
   const flashTune = (small: number, brief = false): typeof GLOW => {
     if (brief) return { ...flashTune(small), ...GLOW_BRIEF }
@@ -2657,8 +2659,7 @@ function createEngine(): GlassEngine | null {
       st.width = `${m.width}px`
       st.height = `${m.height}px`
     }
-    // A small tab strip benefits from a crisp refracted label even on 1x screens.
-    const dpr = 2
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
     const devW = Math.max(2, Math.round(m.width * dpr))
     const devH = Math.max(2, Math.round(m.height * dpr))
     if (v.canvas.width !== devW || v.canvas.height !== devH) {
@@ -2868,8 +2869,7 @@ function createEngine(): GlassEngine | null {
     // Bezel bend: the bevel's width and the pull at the edge, in design units.
     const bezel = r?.bezel && r.bezel.depth > 0 ? r.bezel : undefined
     set('uBezel', bezel ? bezel.depth / unit : 0, bezel ? bezel.bend / unit : 0, bezel ? clamp(bezel.zoom ?? 1, 0.25, 8) : 1, bezel ? Math.max(0, bezel.split ?? 0) : 0)
-    // Keep the rim highlight independent of the refraction profile.
-    set('uBezelShine', clamp(r?.bezel?.shine ?? 0))
+    set('uBezelShine', bezel ? clamp(bezel.shine ?? 0) : 0)
     set('uCssPx', 1 / unit)
     set('uSize', devW, devH)
     set('uRoom', Math.max(0, m.room?.x ?? 0) * dpr, Math.max(0, m.room?.top ?? 0) * dpr)
@@ -3221,9 +3221,294 @@ function createEngine(): GlassEngine | null {
   const wake = () => {
     if (!raf && !dead) raf = requestAnimationFrame(frame)
   }
+  const invalidateAll = () => {
+    for (const v of views) v.dirty = true
+    wake()
+  }
 
-  // VMK uses a controlled lens. The pager handles all input and resize events locally.
+  // A box that scrolls within a rim's reach changes what that rim mirrors, under the glass or
+  // beside it (a column of slides next to a button), and tells the glass nothing. So the engine
+  // listens for every glass that mirrors, whatever it is made of. No picture of the surroundings
+  // is taken while the box scrolls, not even one the glass asks for itself (a dot chosen in it):
+  // once no scroll has been heard for AROUND_REST the box has come to rest, and every glass
+  // beside it takes its picture again, one for the whole scroll (see `around` on GlassView). A
+  // box is measured against the glass once, on the first scroll of a run; after that a scroll
+  // costs nothing. A page that scrolls takes the glass and its surroundings along, and a box
+  // with the glass inside it is its owner's to follow: neither is heard here.
+  const AROUND_REST = 120
+  const scrolling = { at: 0, timer: 0, boxes: new Set<Element>(), beside: new Set<GlassView>() }
+  const rested = () => {
+    const left = AROUND_REST - (performance.now() - scrolling.at)
+    if (left > 1) {
+      scrolling.timer = window.setTimeout(rested, left)
+      return
+    }
+    scrolling.timer = 0
+    scrolling.boxes.clear()
+    let any = false
+    for (const v of scrolling.beside) {
+      if (!views.has(v)) continue
+      v.around = 'changed'
+      any = true
+    }
+    scrolling.beside.clear()
+    if (any) wake()
+  }
+  // VMK mounts this kit only while the optional style is selected.
+  let detach = () => {}
+  function listen() {
+    const controller = new AbortController()
+    const {signal} = controller
+    const observer = new MutationObserver(invalidateAll)
+    detach = () => {controller.abort(); observer.disconnect()}
+    window.addEventListener(
+      'scroll',
+      (e) => {
+        const box = e.target instanceof Element ? e.target : null
+        if (!box || !mirrored.size) return
+        if (!scrolling.boxes.has(box)) {
+          scrolling.boxes.add(box)
+          let b: DOMRect | undefined
+          for (const [v, a] of mirrored) {
+            if (!v.visible || !a.w || scrolling.beside.has(v) || box.contains(v.canvas)) continue
+            b ??= box.getBoundingClientRect()
+            const c = v.canvas.getBoundingClientRect()
+            if (!(b.right > c.left - a.reach && b.left < c.right + a.reach && b.bottom > c.top - a.reach && b.top < c.bottom + a.reach)) continue
+            scrolling.beside.add(v)
+            v.around = 'moving'
+          }
+        }
+        // (The event's own time; the wait runs for the boxes too, so that each is measured again on its next run.)
+        scrolling.at = e.timeStamp
+        if (!scrolling.timer) scrolling.timer = window.setTimeout(rested, AROUND_REST)
+      },
+      { signal, passive: true, capture: true },
+    )
+
+    window.addEventListener(
+      'pointermove',
+      (e) => {
+        if (e.pointerType !== 'mouse') return
+        pointer.x = e.clientX
+        pointer.y = e.clientY
+        pointer.active = true
+        pointer.moved = true
+        wake()
+      },
+      { signal, passive: true },
+    )
+    document.documentElement.addEventListener('pointerleave', () => {
+      pointer.active = false
+      pointer.moved = true
+      wake()
+    }, {signal})
+    // Pull (PULL): a press holds the innermost glass under it that asks to be pulled, and it is
+    // followed over the whole window until it lets go.
+    window.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (!PULL.on || e.button !== 0 || reduced.matches || !(e.target instanceof Node) || HANDED_ON.has(e)) return
+        let held: GlassView | null = null
+        let heldHost: HTMLElement | null = null
+        for (const v of views) {
+          const host = hostOf(v)
+          if (v.pull !== true || !host || !host.contains(e.target) || host.matches(':disabled, [data-disabled], [aria-disabled="true"]')) continue
+          if (pulls.get(v)?.by) return
+          if (!heldHost || heldHost.contains(host)) {
+            held = v
+            heldHost = host
+          }
+        }
+        if (!held || !heldHost) return
+        const p = pulledOf(held)
+        // The host's own translate is read while the pull's is off it.
+        if (!p.moved) {
+          const own = getComputedStyle(heldHost).translate
+          p.own = !own || own === 'none' ? null : own.split(' ')
+        }
+        const at = restOf(heldHost, p)
+        p.by = { id: e.pointerId, x: e.clientX, y: e.clientY, nowX: e.clientX, nowY: e.clientY, cx: at.x, cy: at.y, lastX: at.x, lastY: at.y, size: Math.max(heldHost.offsetWidth, heldHost.offsetHeight) }
+        p.driftX = p.driftY = 0
+        held.held = true
+        wake()
+      },
+      { signal, passive: true, capture: true },
+    )
+    window.addEventListener(
+      'pointermove',
+      (e) => {
+        for (const p of pulls.values()) {
+          if (p.by?.id !== e.pointerId) continue
+          p.by.nowX = e.clientX
+          p.by.nowY = e.clientY
+          wake()
+        }
+      },
+      { signal, passive: true, capture: true },
+    )
+    const unhold = (e: PointerEvent) => {
+      for (const [v, p] of pulls) {
+        if (p.by?.id !== e.pointerId) continue
+        letGo(v, p)
+        wake()
+      }
+    }
+    window.addEventListener('pointerup', unhold, { signal, passive: true, capture: true })
+    window.addEventListener('pointercancel', unhold, { signal, passive: true, capture: true })
+    // Pointer light (LIGHT): where the lighting pointer is, what it is over and whether it is held.
+    // Which glass that lights is decided when each glass is drawn, so every change asks for a frame.
+    const lightMoved = () => {
+      pointer.moved = true
+      wake()
+    }
+    window.addEventListener(
+      'pointermove',
+      (e) => {
+        // Only the held pointer counts (a lens may come under it): one that moves over the page without pressing asks for nothing.
+        if (!LIGHT.on || e.pointerId !== beam.id) return
+        beam.x = e.clientX
+        beam.y = e.clientY
+        beam.over = e.target
+        lightMoved()
+      },
+      { signal, passive: true, capture: true },
+    )
+    window.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (!LIGHT.on || e.button !== 0 || HANDED_ON.has(e)) return
+        beam.x = e.clientX
+        beam.y = e.clientY
+        beam.over = e.target
+        beam.id = e.pointerId
+        lightMoved()
+      },
+      { signal, passive: true, capture: true },
+    )
+    const lift = (e: PointerEvent) => {
+      if (e.pointerId !== beam.id) return
+      beam.id = -1
+      for (const s of lights.values()) s.press = false
+      lightMoved()
+    }
+    window.addEventListener('pointerup', lift, { signal, passive: true, capture: true })
+    window.addEventListener('pointercancel', lift, { signal, passive: true, capture: true })
+    // A button's flash (GLOW): a press lights the innermost button under it where it lands, and
+    // holds it until that pointer lets go; Space or Enter lights the focused button's centre.
+    window.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (e.button !== 0 || HANDED_ON.has(e) || !(e.target instanceof Node)) return
+        // A choice pressed inside a surface lights that surface around it.
+        const choice = e.target instanceof Element ? e.target.closest<HTMLElement>(CHOICES) : null
+        const chosen = choice && !choice.matches('[data-disabled], [aria-disabled="true"]') ? choice : null
+        let hit: GlassView | null = null
+        let hitHost: HTMLElement | null = null
+        for (const v of views) {
+          const host = hostOf(v)
+          if (!host || host.matches(':disabled, [data-disabled], [aria-disabled="true"]')) continue
+          if (v.button === true ? !(v.pressArea ?? host).contains(e.target) : !chosen || v.choices === false || !v.visible || !host.contains(chosen)) continue
+          if (!hitHost || hitHost.contains(host)) {
+            hit = v
+            hitHost = host
+          }
+        }
+        const f = hit && flash(hit, e.clientX, e.clientY, hit.button === true ? undefined : (chosen ?? undefined))
+        if (f) f.by = e.pointerId
+      },
+      { signal, passive: true, capture: true },
+    )
+    const unflash = (e: PointerEvent) => {
+      for (const f of flashes.values()) {
+        if (f.by !== e.pointerId) continue
+        f.by = -1
+        wake()
+      }
+    }
+    window.addEventListener('pointerup', unflash, { signal, passive: true, capture: true })
+    window.addEventListener('pointercancel', unflash, { signal, passive: true, capture: true })
+    const flashKey = (e: KeyboardEvent) => {
+      if (e.key !== ' ' && e.key !== 'Enter') return
+      const down = e.type === 'keydown'
+      if (down && e.repeat) return
+      if (!down) {
+        for (const f of flashes.values()) f.key = false
+        return wake()
+      }
+      const focused = document.activeElement
+      if (!focused) return
+      // On a surface, the key chooses the focused choice: the light starts at its middle.
+      const choice = focused.closest<HTMLElement>(CHOICES)
+      const chosen = choice && !choice.matches('[data-disabled], [aria-disabled="true"]') ? choice : null
+      let surface: GlassView | null = null
+      let surfaceHost: HTMLElement | null = null
+      for (const v of views) {
+        const host = hostOf(v)
+        if (!host || host.matches(':disabled, [data-disabled], [aria-disabled="true"]')) continue
+        if (v.button === true) {
+          if (!focused.contains(v.canvas)) continue
+          const f = flash(v)
+          if (f) f.key = true
+        } else if (chosen && v.choices !== false && v.visible && host.contains(chosen) && (!surfaceHost || surfaceHost.contains(host))) {
+          surface = v
+          surfaceHost = host
+        }
+      }
+      if (surface && chosen) {
+        const r = chosen.getBoundingClientRect()
+        const f = flash(surface, r.left + r.width / 2, r.top + r.height / 2, chosen)
+        if (f) f.key = true
+      }
+      wake()
+    }
+    window.addEventListener('keydown', flashKey, { capture: true, signal })
+    window.addEventListener('keyup', flashKey, { capture: true, signal })
+    window.addEventListener(
+      'focusout',
+      () => {
+        for (const f of flashes.values()) f.key = false
+        wake()
+      },
+      { capture:true, signal },
+    )
+    // Space or Enter on the focused control lights the middle of its glass while the key is down.
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== ' ' && e.key !== 'Enter') return
+      const down = e.type === 'keydown'
+      if (down && (!LIGHT.on || e.repeat)) return
+      const focused = document.activeElement
+      for (const [v, s] of lights) {
+        const held = down && !s.free && !!focused && focused.contains(v.canvas)
+        if (held && !s.key && !s.press) {
+          s.x = s.bodyX
+          s.y = 0
+        }
+        s.key = held
+      }
+      wake()
+    }
+    window.addEventListener('keydown', key, { capture: true, signal })
+    window.addEventListener('keyup', key, { capture: true, signal })
+    window.addEventListener(
+      'focusout',
+      () => {
+        for (const s of lights.values()) s.key = false
+        wake()
+      },
+      { capture:true, signal },
+    )
+    // Theme switches (class="dark", data-theme, color-scheme) re-read every colour.
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'data-theme', 'style'],
+    })
+    observer.observe(document.body, { attributes: true, attributeFilter: ['data-theme'], subtree: true })
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', invalidateAll, {signal})
+    // A radial bend scales with the viewport.
+    window.addEventListener('resize', invalidateAll, { signal, passive: true })
+  }
   glCanvas.addEventListener('webglcontextlost', () => {
+    detach()
     dead = true
     for (const v of views) {
       v.lost()
@@ -3243,12 +3528,14 @@ function createEngine(): GlassEngine | null {
 
   return {
     add: (v) => {
+      if (!views.size) listen()
       views.add(v)
       meltsChanged = true
       wake()
     },
     remove: (v) => {
       views.delete(v)
+      if (!views.size) detach()
       lights.delete(v)
       flashes.delete(v)
       // The glass that melted into it lets go.

@@ -12,7 +12,8 @@ export const THEMES = [
 ] as const;
 // Layout and type, independent of the colour theme.
 export const STYLES = [
-  ['glass','Стекло','Жидкое стекло, как в iOS 26'],
+  ['glass','Стекло','Лёгкое стекло'],
+  ['liquid','Liquid Glass','Интерактивные линзы и преломление света'],
   ['atelier','Журнал','Антиква и тонкие линейки'],
   ['minimal','Минимал','Время, предмет, аудитория'],
   ['timeline','Лента','Шкала времени и карточки'],

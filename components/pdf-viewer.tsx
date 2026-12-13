@@ -1,3 +1,4 @@
+import {Action} from '@/components/liquid';
 import {useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Download, Minus, Plus, X} from 'lucide-react';
@@ -43,7 +44,7 @@ export function PdfViewer({url, onClose}:{url:string; onClose:()=>void}) {
   // Rendered into <body> so no page styles can move it.
   return createPortal(<div className="pdf-viewer" role="dialog" aria-label="PDF расписания">
     <div className="pdf-bar">
-      <button className="pdf-close" onClick={onClose}><X size={18}/>Закрыть</button>
+      <Action className="pdf-close" onClick={onClose}><X size={18}/>Закрыть</Action>
       <div className="pdf-actions">
         <button aria-label="Уменьшить" onClick={()=>setZoom(z=>Math.max(1, z-0.5))}><Minus size={17}/></button>
         <button aria-label="Увеличить" onClick={()=>setZoom(z=>Math.min(3, z+0.5))}><Plus size={17}/></button>

@@ -1,3 +1,4 @@
+import {Action,useLiquid} from './liquid';
 import {useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import {ArrowDownUp, LocateFixed, Maximize2, Minus, Plus, Search, Utensils, X} from 'lucide-react';
 import {MapScene, type Mark, type Mode} from '@/components/map-scene';
@@ -45,6 +46,7 @@ function PointChip({label, point, onClear}:{label:string; point:Point|null; onCl
 const area = (p:Point) => p.box ? (p.box[2]-p.box[0])*(p.box[3]-p.box[1]) : 1e9;
 
 export function CampusMap({target, fromHint, children}:{target:string|null; fromHint:string|null; children?:ReactNode}) {
+  const kit=useLiquid();
   const [floor, setFloor] = useState(6), [mode, setMode] = useState<Mode>('schema');
   const [query, setQuery] = useState(''), [selected, setSelected] = useState<string|null>(null);
   const [fromKey, setFrom] = useState<string|null>(null), [toKey, setTo] = useState<string|null>(null), [special, setSpecial] = useState<Route|null>(null);
@@ -93,15 +95,15 @@ export function CampusMap({target, fromHint, children}:{target:string|null; from
 
     <div className="map-toolbar">
       <div className="floor-switch" role="group" aria-label="Этаж">{FLOORS.map(f=><button key={f.floor} aria-pressed={floor===f.floor} className={legs.some(l=>l.floor===f.floor)?'has-route':''} onClick={()=>{setFloor(f.floor); if(sel?.floor!==f.floor) setSelected(null); setFocus(null);}}>{f.floor}</button>)}</div>
-      <div className="view-switch map-modes" role="group" aria-label="Вид карты">{([['schema','Схема'],['3d','3D'],['pdf','PDF']] as const).map(([m,label])=><button key={m} aria-pressed={mode===m} onClick={()=>setMode(m)}>{label}</button>)}</div>
+      {kit?<kit.GlassTabs aria-label="Вид карты" value={mode} onValueChange={setMode} options={[{value:"schema",label:"Схема"},{value:"3d",label:"3D"},{value:"pdf",label:"PDF"}]}/>: <div className="view-switch map-modes" role="group" aria-label="Вид карты">{([['schema','Схема'],['3d','3D'],['pdf','PDF']] as const).map(([m,label])=><button key={m} aria-pressed={mode===m} onClick={()=>setMode(m)}>{label}</button>)}</div>}
     </div>
     <div className="map-stage"><SceneView mode={mode} floor={floor} lowest={lowest} legs={legs} marks={marks} focus={focus} onPick={pickAt}/>
     {sel && sel.key!==fromKey && sel.key!==toKey && <div className="map-card">
       <div><small>{kindLabel[sel.kind]} · {sel.floor} этаж · {WING(sel.x)}</small><strong>{sel.name}</strong>{sel.note && <p>{sel.note}</p>}</div>
       <div className="map-card-actions">
-        <button className="small-primary" onClick={()=>{setSpecial(null);setTo(sel.key);setSelected(null);}}>Сюда</button>
-        <button className="text-button" onClick={()=>{setSpecial(null);setFrom(sel.key);setSelected(null);}}>Отсюда</button>
-        <button className="icon-button" aria-label="Закрыть" onClick={()=>setSelected(null)}><X size={16}/></button>
+        <Action className="small-primary" onClick={()=>{setSpecial(null);setTo(sel.key);setSelected(null);}}>Сюда</Action>
+        <Action className="text-button" onClick={()=>{setSpecial(null);setFrom(sel.key);setSelected(null);}}>Отсюда</Action>
+        <Action className="icon-button" aria-label="Закрыть" onClick={()=>setSelected(null)}><X size={16}/></Action>
       </div>
     </div>}
     </div>
@@ -109,7 +111,7 @@ export function CampusMap({target, fromHint, children}:{target:string|null; from
     {(from || to) && <div className="route-box">
       <div className="route-points">
         <PointChip label="Откуда" point={from} onClear={()=>{setFrom(null);setSpecial(null);}}/>
-        <button className="icon-button" aria-label="Поменять местами" onClick={()=>{setSpecial(null);setFrom(toKey);setTo(fromKey);}}><ArrowDownUp size={16}/></button>
+        <Action className="icon-button" aria-label="Поменять местами" onClick={()=>{setSpecial(null);setFrom(toKey);setTo(fromKey);}}><ArrowDownUp size={16}/></Action>
         <PointChip label="Куда" point={to} onClear={()=>{setTo(null);setSpecial(null);}}/>
       </div>
       {r ? <ol className="route-steps">{r.steps.map(s=><li key={s}>{s}</li>)}</ol>

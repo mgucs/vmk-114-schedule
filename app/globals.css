@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@custom-variant dark (&:where([data-scheme=dark], [data-scheme=dark] *));
 @import "../vendor/shadcn-tailwind-4.13.0.css";
 
 /* Themes: every palette defines the same tokens. "paper" is the default. */

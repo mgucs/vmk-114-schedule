@@ -1,3 +1,4 @@
+import {Action,useLiquid} from './liquid';
 import {isFiit} from '../lib/schedule-model.mjs';
 import {memo, useMemo, useRef, useState} from 'react';
 import {ChevronLeft, ChevronRight} from 'lucide-react';
@@ -65,13 +66,15 @@ type Nav = {turn:(i:number)=>void; today:()=>void};
 // when the chosen day comes into it or leaves it.
 const Month = memo(function Month({month, i, count, look, weeks, past, events, term, selected, away, nav, onPick}:{month:string; i:number; count:number; look:(date:string)=>[string,string];
   weeks:boolean; past:boolean; events:boolean; term:Term; selected:string; away:boolean; nav:Nav; onPick:(date:string)=>void}) {
+  const kit=useLiquid();
+  const MonthCard=kit?.GlassCard ?? "section";
   const start = plus(month, -weekday(month));
-  return <section className="term-cal" aria-label={`${monthOnly(month)} ${month.slice(0,4)}`}>
+  return <MonthCard className="term-cal" aria-label={`${monthOnly(month)} ${month.slice(0,4)}`}>
     <div className="term-top">
       <h2>{monthOnly(month)} <span>{month.slice(0,4)}</span></h2>
-      {away && <button className="term-today" onClick={nav.today}>Сегодня</button>}
-      <button aria-label="Предыдущий месяц" disabled={i===0} onClick={()=>nav.turn(i-1)}><ChevronLeft size={20}/></button>
-      <button aria-label="Следующий месяц" disabled={i===count-1} onClick={()=>nav.turn(i+1)}><ChevronRight size={20}/></button>
+      {away && <Action className="term-today" onClick={nav.today}>Сегодня</Action>}
+      <Action aria-label="Предыдущий месяц" disabled={i===0} onClick={()=>nav.turn(i-1)}><ChevronLeft size={20}/></Action>
+      <Action aria-label="Следующий месяц" disabled={i===count-1} onClick={()=>nav.turn(i+1)}><ChevronRight size={20}/></Action>
     </div>
     <div className={`term-grid ${weeks ? 'with-weeks' : ''}`}>
       {weeks && <span className="term-head"/>}
@@ -88,7 +91,7 @@ const Month = memo(function Month({month, i, count, look, weeks, past, events, t
       })}
     </div>
     <Legend past={past} weeks={weeks} events={events}/>
-  </section>;
+  </MonthCard>;
 });
 
 // The academic year, month by month as in the iPhone's Calendar: the month is the first thing on the page and turns
@@ -99,6 +102,8 @@ const Month = memo(function Month({month, i, count, look, weeks, past, events, t
 // dataKey changes when the saved timetable does (the days' look is kept until then).
 export function TermCalendar({term, sessions, group, today, academicYear, classesOn, openDay, dataKey}:{term:Term; sessions:Session[]; group:string; today:string; academicYear:number;
   classesOn:(date:string)=>number; openDay:(date:string)=>void; dataKey:string}) {
+  const kit=useLiquid();
+  const Card=kit?.GlassCard ?? "div";
   const [year, setYear] = useState(academicYear);
   const past = year < academicYear;
   const [selected, setSelected] = useState(today);
@@ -199,10 +204,11 @@ export function TermCalendar({term, sessions, group, today, academicYear, classe
   return <section className="term">
     <div className="term-head-row">
       <h1 className="session-title">Календарь</h1>
-      {hasLastYear && <div className="term-years" role="group" aria-label="Учебный год">
+      {hasLastYear && (kit?<kit.GlassTabs size="sm" aria-label="Учебный год" value={String(year)} onValueChange={v=>pick(Number(v))}
+        options={[academicYear,academicYear-1].map(n=>({value:String(n),label:label(n)}))}/>:<div className="term-years" role="group" aria-label="Учебный год">
         <button aria-pressed={!past} onClick={()=>pick(academicYear)}>{label(academicYear)}</button>
         <button aria-pressed={past} onClick={()=>pick(academicYear-1)}>{label(academicYear-1)}</button>
-      </div>}
+      </div>)}
     </div>
     {past && <p className="term-sub">Прошлый год — по архиву сессий ВМК</p>}
 
@@ -210,22 +216,22 @@ export function TermCalendar({term, sessions, group, today, academicYear, classe
       render={i => { const month = months[i]; return <Month month={month} i={i} count={months.length} look={look} weeks={weeks} past={past} events={announced.size>0} term={term}
         selected={focus.slice(0,7)===month.slice(0,7) ? focus : ''} away={!past && (month.slice(0,7)!==today.slice(0,7) || focus!==today)} nav={nav} onPick={setSelected}/>; }}/>
 
-    <div className="term-day" aria-live="polite">
+    <Card className="term-day" aria-live="polite">
       <div><strong>{cap(dayLong(focus))}</strong>{describe(focus).map(l => <p key={l}>{l}</p>)}</div>
-      {!past && ((lessons(focus)>0 && !holidayOn(focus)) || groupAgenda.some(e=>e.date===focus) || announced.has(focus)) && <button className="term-open" onClick={()=>openDay(focus)}>Открыть</button>}
-    </div>
+      {!past && ((lessons(focus)>0 && !holidayOn(focus)) || groupAgenda.some(e=>e.date===focus) || announced.has(focus)) && <Action className="term-open" onClick={()=>openDay(focus)}>Открыть</Action>}
+    </Card>
 
     <div className="term-facts">
       {past ? <>
-        <div><b>Сессии</b><span>{plan.filter(p=>p.kind==='session').map(p=>spanAbbr(p.start,p.end)).join(' и ')}</span></div>
-        <div><b>Каникулы</b><span>{plan.filter(p=>p.kind==='break').map(p=>spanAbbr(p.start,p.end)).join(' и ')}</span></div>
+        <Card><b>Сессии</b><span>{plan.filter(p=>p.kind==='session').map(p=>spanAbbr(p.start,p.end)).join(' и ')}</span></Card>
+        <Card><b>Каникулы</b><span>{plan.filter(p=>p.kind==='break').map(p=>spanAbbr(p.start,p.end)).join(' и ')}</span></Card>
       </> : <>
         {/* Three tiles at most: weeks of classes left, the nearest thing to prepare for, then the session (until its
             dates are known) or the break. */}
-        {[weeksLeft > 0 && <div key="weeks"><b>{weeksLeft} {plural(weeksLeft,['неделя','недели','недель'])}</b><span>занятия до {dayAbbr(classesEnd)}</span></div>,
-          soon && <div key="soon"><b>{days(today, soon.d) === 0 ? 'Сегодня' : `Через ${days(today, soon.d)} ${plural(days(today, soon.d),['день','дня','дней'])}`}</b><span>{soon.what}</span></div>,
-          !upcoming && <div key="session"><b>Сессия</b><span>{own.some(s=>s.season==='winter') ? 'впереди ничего нет' : winterSession ? approx(winterSession)+spanAbbr(winterSession.start, winterSession.end) : 'конец декабря – январь'}</span></div>,
-          nextBreak && <div key="break"><b>Каникулы</b><span>{approx(nextBreak)}{spanAbbr(nextBreak.start, nextBreak.end)}</span></div>].filter(Boolean).slice(0, 3)}
+        {[weeksLeft > 0 && <Card key="weeks"><b>{weeksLeft} {plural(weeksLeft,['неделя','недели','недель'])}</b><span>занятия до {dayAbbr(classesEnd)}</span></Card>,
+          soon && <Card key="soon"><b>{days(today, soon.d) === 0 ? 'Сегодня' : `Через ${days(today, soon.d)} ${plural(days(today, soon.d),['день','дня','дней'])}`}</b><span>{soon.what}</span></Card>,
+          !upcoming && <Card key="session"><b>Сессия</b><span>{own.some(s=>s.season==='winter') ? 'впереди ничего нет' : winterSession ? approx(winterSession)+spanAbbr(winterSession.start, winterSession.end) : 'конец декабря – январь'}</span></Card>,
+          nextBreak && <Card key="break"><b>Каникулы</b><span>{approx(nextBreak)}{spanAbbr(nextBreak.start, nextBreak.end)}</span></Card>].filter(Boolean).slice(0, 3)}
       </>}
     </div>
 

@@ -28,12 +28,13 @@ try {
     for(let i=1;i<=10;i++)await touch('touchMove',[{x:x+dx*i/10,y:y+dy*i/10}]);
     if(!dy){
       assert(await page.locator('.session-pager').evaluate(el=>el.hasAttribute('data-dragging')));
-      assert.equal(await page.locator('.session-glass').evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+      assert.equal(await bar.locator('canvas').count(),0);
     }
     await touch(cancel?'touchCancel':'touchEnd');
   }
   await expectPage('Зачёты');
-  await bar.locator('canvas').waitFor({state:'attached'});
+  assert.equal(await bar.locator('canvas').count(),0);
+  assert.equal(await bar.locator('.session-glass').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)');
   const room=await panel.locator('.agenda-room').first().boundingBox();
   await swipe(room.x+5,room.y+6,-190);
   await expectPage('Экзамены');

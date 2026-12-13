@@ -1,3 +1,4 @@
+import {Action} from '@/components/liquid';
 import {useEffect, useState} from 'react';
 
 declare const __APP_DATE__: string;
@@ -36,6 +37,6 @@ export function AppVersion() {
   return <p className="app-version">
     Версия{appDate ? ` ${appDate}` : ''} · {appCode}
     {state === 'latest' && <span> · последняя</span>}
-    {state === 'outdated' && <> · <button className="text-button" onClick={() => location.reload()}>есть новее — обновить</button></>}
+    {state === 'outdated' && <> · <Action className="text-button" onClick={() => location.reload()}>есть новее — обновить</Action></>}
   </p>;
 }

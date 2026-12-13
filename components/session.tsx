@@ -1,3 +1,4 @@
+import {Action,useLiquid} from './liquid';
 import {isCurrent} from '@/lib/session-state';
 import {useState, type ReactNode} from 'react';
 import {ArrowDown, ArrowUpRight, BookOpen, Clock3, MapPin, Snowflake, Sun} from 'lucide-react';
@@ -37,6 +38,7 @@ const byTime = (a:Item,b:Item) => a.date.localeCompare(b.date) || a.time.localeC
 function AgendaDays({entries,today,room,teacher,label,archived=false}:Pick<Props,'room'|'teacher'|'today'> & {
   entries:AgendaItem[]; label?:string; archived?:boolean;
 }) {
+  const kit=useLiquid();
   const dates = [...new Set(entries.map(e=>e.date))];
   const nearest = !archived && dates.find(d=>d>=today);
   const months = [...new Set(dates.map(d=>d.slice(0,7)))];
@@ -58,7 +60,7 @@ function AgendaDays({entries,today,room,teacher,label,archived=false}:Pick<Props
             <h3><time dateTime={date} aria-label={longDate(date)}>
               <span>{weekday(date)}</span>{Number(date.slice(-2))}
             </time></h3>
-            <ul>{entries.filter(e=>e.date===date).map((e,n)=><li key={e.time+e.subject+n}>
+            <ul data-glass-host={kit?"":undefined}>{kit && <kit.GlassLayer pull={false} swell={false} blur={1.4} tint={.66} optics={{...kit.CARD_OPTICS,dark:kit.DARK}}/>}{entries.filter(e=>e.date===date).map((e,n)=><li key={e.time+e.subject+n}>
               <div className="agenda-when">
                 <span className="agenda-time">{e.time || 'Время уточняется'}</span>
                 {e.room && <div className="agenda-room"><MapPin size={13} aria-hidden="true"/>{room(e.room,date,e.time)}</div>}
@@ -78,6 +80,7 @@ function AgendaDays({entries,today,room,teacher,label,archived=false}:Pick<Props
 }
 
 function SessionHeader({year,season,questions=false}:{year:number; season:string; questions?:boolean}) {
+  const kit=useLiquid();
   const SeasonIcon = season==='winter' ? Snowflake : Sun;
   function showQuestions(){
     const heading=document.getElementById('exam-questions-title');
@@ -88,7 +91,7 @@ function SessionHeader({year,season,questions=false}:{year:number; season:string
     <div><h1 className="session-title">Сессия</h1>
       <p><SeasonIcon size={15} aria-hidden="true"/>{cap(short[season] || season)} {year}/{String(year+1).slice(-2)}</p>
     </div>
-    {questions && <button className="session-books" onClick={showQuestions}><BookOpen size={16}/>Билеты<ArrowDown size={14}/></button>}
+    {questions && (kit?<kit.GlassButton size="sm" icon={<BookOpen size={16}/>} onClick={showQuestions}>Билеты</kit.GlassButton>:<button className="session-books" onClick={showQuestions}><BookOpen size={16}/>Билеты<ArrowDown size={14}/></button>)}
   </header>;
 }
 
@@ -154,7 +157,7 @@ export function SessionView({session, archive, lecturers = {}, subjects = [], gr
 
   if (!archiveTab && archived) return <section className="session">
     <h1 className="session-title">Сессия</h1>
-    <button className="text-button" onClick={()=>setShown('')}>← К текущей сессии</button>
+    <Action className="text-button" onClick={()=>setShown('')}>← К текущей сессии</Action>
     {history(archived)}
   </section>;
   return <section className="session">

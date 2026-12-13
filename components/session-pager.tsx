@@ -1,30 +1,6 @@
 import {useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode} from 'react';
-import type {GlassLens, LensControl} from './liquid-glass/glass-lens';
+import {useLiquid} from './liquid';
 import './session-pager.css';
-
-// A missing offline chunk, disabled WebGL or reduced motion leaves the native tab buttons intact.
-function useGlassLens(enabled:boolean) {
-  const [Lens,setLens]=useState<typeof GlassLens|null>(null);
-  useEffect(()=>{
-    if(!enabled)return;
-    const root=document.documentElement;
-    const plain=matchMedia('(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active)');
-    let wanted=false;
-    const sync=()=>{
-      wanted=root.dataset.style==='glass' && !plain.matches;
-      if(!wanted){setLens(null);return;}
-      import('./liquid-glass/glass-lens').then(({GlassLens})=>{
-        if(wanted)setLens(()=>GlassLens);
-      }).catch(()=>{ /* The CSS lens also works offline. */ });
-    };
-    sync();
-    const observer=new MutationObserver(sync);
-    observer.observe(root,{attributes:true,attributeFilter:['data-style']});
-    plain.addEventListener('change',sync);
-    return ()=>{wanted=false;observer.disconnect();plain.removeEventListener('change',sync);};
-  },[enabled]);
-  return Lens;
-}
 
 export type SessionPage = {label:string; content:ReactNode};
 type Gesture = {
@@ -37,8 +13,7 @@ export function SessionPager({pages,initial=0}:{pages:SessionPage[];initial?:num
   const windowRef = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture|null>(null);
   const id = useId();
-  const Lens=useGlassLens(pages.length>1);
-  const control=useRef<LensControl|null>(null);
+  const kit=useLiquid();
   const last = pages.length-1;
   const clamp = (n:number) => Math.max(0,Math.min(last,n));
 
@@ -52,7 +27,7 @@ export function SessionPager({pages,initial=0}:{pages:SessionPage[];initial?:num
     });
     observer.observe(heading);
     return ()=>observer.disconnect();
-  },[]);
+  },[kit]);
 
   // Observe the active page after font loads or rotation. Read all heights once at the start of a drag.
   useLayoutEffect(()=>{
@@ -66,7 +41,7 @@ export function SessionPager({pages,initial=0}:{pages:SessionPage[];initial?:num
     const observer=new ResizeObserver(size);
     observer.observe(panel);
     return ()=>observer.disconnect();
-  },[index]);
+  },[index,kit]);
 
   function start(e:PointerEvent<HTMLDivElement>) {
     if (!e.isPrimary || e.button!==0) return;
@@ -74,8 +49,6 @@ export function SessionPager({pages,initial=0}:{pages:SessionPage[];initial?:num
     const {width,left}=(bar || windowRef.current!).getBoundingClientRect();
     if(bar){
       e.currentTarget.setPointerCapture(e.pointerId);
-      control.current?.(clamp(Math.floor((e.clientX-left)/width*pages.length)),true,true);
-      e.currentTarget.dataset.pressed='';
     }
     const heights=Array.from(windowRef.current!.querySelectorAll<HTMLElement>('[role=tabpanel]'),panel=>panel.offsetHeight);
     gesture.current={heights,id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,width,left,onSwitch:!!bar,dragging:false};
@@ -95,24 +68,21 @@ export function SessionPager({pages,initial=0}:{pages:SessionPage[];initial?:num
     }
     const position=g.onSwitch ? (e.clientX-g.left)/g.width*pages.length-.5 : index-dx/g.width;
     const bounded=clamp(position);
-    control.current?.(bounded,true);
     // Small resistance at each end. No React renders on pointermove.
     const a=Math.floor(bounded), b=Math.ceil(bounded);
     windowRef.current!.style.height=g.heights[a]+(g.heights[b]-g.heights[a])*(bounded-a)+'px';
     el.style.setProperty('--position',String(bounded+Math.tanh(position-bounded)*.1));
-    el.style.setProperty('--shine',clamp01((e.clientX-g.left)/g.width)*100+'%');
   }
 
   function finish(e:PointerEvent<HTMLDivElement>) {
     const g=gesture.current;
     if(!g || g.id!==e.pointerId)return;
     gesture.current=null;
-    delete e.currentTarget.dataset.pressed;
     if(!g.dragging && !g.onSwitch)return;
     const el=e.currentTarget;
     delete el.dataset.dragging;
     el.style.removeProperty('--position');
-    el.style.removeProperty('--shine');
+
     const dx=e.clientX-g.x;
     const flick=Math.abs(dx)>22 && Math.abs(dx)/(e.timeStamp-g.time || 1)>.38;
     let next=index;
@@ -120,17 +90,26 @@ export function SessionPager({pages,initial=0}:{pages:SessionPage[];initial?:num
       if(g.onSwitch)next=clamp(Math.floor((e.clientX-g.left)/g.width*pages.length));
       else if(flick || Math.abs(dx)>g.width*.22)next=clamp(index-Math.sign(dx));
     }
-    control.current?.(next,false);
     windowRef.current!.style.height=g.heights[next]+'px';
     setIndex(next);
   }
 
   if(!pages.length)return null;
+  if(kit && last>0)return <div className="agenda liquid-session">
+    <kit.GlassTabs size="lg" className="w-full" aria-label="Расписание сессии" value={String(index)}
+      options={pages.map(({label},i)=>({label,value:String(i)}))} onValueChange={v=>setIndex(Number(v))}/>
+    <kit.GlassCarousel aria-label="Страницы сессии" page={index+1} onPageChange={n=>setIndex(n-1)} slideSize="100cqw">
+      <kit.GlassCarouselSlides contentClassName="items-start">
+        {pages.map(({label,content},i)=><kit.GlassCarouselItem key={label} aria-label={label}>
+          <div inert={i!==index} className={i===index?'':'liquid-neighbor'}>{content}</div>
+        </kit.GlassCarouselItem>)}
+      </kit.GlassCarouselSlides>
+    </kit.GlassCarousel>
+  </div>;
   if(!last)return <div className="agenda">{pages[0].content}</div>;
   return <div className="agenda session-pager" style={{'--count':pages.length,'--selected':index} as CSSProperties}
     onPointerDown={start} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={e=>{if(e.target===e.currentTarget)finish(e);}}>
-    <div className="session-switch" data-glass-host="" role="tablist" aria-label="Расписание сессии">
-      {Lens && <Lens value={index} control={control}/>}
+    <div className="session-switch" role="tablist" aria-label="Расписание сессии">
       {pages.map(({label},i)=><button type="button" key={label} role="tab" id={id+'-tab-'+i}
         aria-controls={id+'-panel-'+i} aria-selected={index===i} tabIndex={index===i?0:-1}
         onClick={()=>setIndex(i)}
@@ -152,5 +131,3 @@ export function SessionPager({pages,initial=0}:{pages:SessionPage[];initial?:num
     </div>
   </div>;
 }
-
-const clamp01=(n:number)=>Math.max(0,Math.min(1,n));

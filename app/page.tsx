@@ -1,3 +1,4 @@
+import {Action,useLiquid,useLiquidStyle} from '@/components/liquid';
 import React, {createContext, lazy, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties} from 'react';
 import {ArrowUpRight, Ellipsis, CalendarDays, CalendarRange, ChevronDown, GraduationCap, History, ChevronLeft, ChevronRight, RefreshCw, Share2, WifiOff, X} from 'lucide-react';
 import {Dialog, DialogContent, DialogTitle, DialogDescription} from '@/components/ui/dialog';
@@ -128,11 +129,12 @@ function MsuDecor() {
 // One week of the strip. It is drawn again only when what it shows changes: during a swipe of the days, only the week
 // the marked day leaves and the one it enters (all the weeks drawn ahead redrew on every day passing under the finger).
 const StripWeek = memo(function StripWeek({start, data, today, pressed, onPick}:{start:string; data:Schedule; today:string; pressed:string; onPick:(date:string)=>void}) {
+  const kit=useLiquid();
   return <div className="days">{Array.from({length:7},(_,k)=>{
     const date=addDays(start,k), list=lessonsOn(data,date) as Lesson[], taken:string[]=Array(6).fill('');
     for (const l of list) for (const p of pairsOf(l)) taken[p] ||= l.type;
     return <button key={k} data-date={date} className={`day-button ${date===today?'today':''} ${date<today?'past':''} ${list.length?'':'off'}`} aria-pressed={date===pressed} onClick={()=>onPick(date)} aria-label={`${dayNames[k]}, ${formatDate(date)}, ${lessonCount(list.length).toLowerCase()}`}>
-      <span>{shortDays[k]}</span><strong>{Number(date.slice(-2))}</strong><em>{dayNames[k]}</em>
+      <span>{shortDays[k]}</span><strong data-glass-host={kit && date!==pressed?'':undefined}>{kit && date!==pressed && <kit.GlassLayer tint={.24}/>}{Number(date.slice(-2))}</strong><em>{dayNames[k]}</em>
       <i className="pairs" aria-hidden="true">{taken.map((t,j)=><b key={j} className={t}/>)}</i>
     </button>;})}</div>;
 });
@@ -143,7 +145,7 @@ const LessonAt = createContext<{date?:string; start?:string}>({});
 function Room({room,note=''}:{room:string; note?:string}) {
   const open = useContext(OpenRoom), at = useContext(LessonAt), onMap = !!findRoom(room.split(',')[0]);
   const content = <>{room}{note && <span className="room-note">{note}</span>}</>;
-  return onMap ? <button className="room" aria-label={`Аудитория ${room}${note?', '+note:''}, показать на карте`} onClick={()=>open(room.split(',')[0],at.date,at.start)}>{content}</button>
+  return onMap ? <Action className="room" aria-label={`Аудитория ${room}${note?', '+note:''}, показать на карте`} onClick={()=>open(room.split(',')[0],at.date,at.start)}>{content}</Action>
     : <span className="room" aria-label={`Аудитория ${room}${note?', '+note:''}`}>{content}</span>;
 }
 type Editor = {task?:Task; editing:boolean; open:()=>void; editor:React.ReactNode};
@@ -159,7 +161,10 @@ function LessonCard({lesson,date,today,clock,change,next,hw,absence,preferredTea
   const note = lesson.rule?.dates ? 'Только '+lesson.rule.dates.map(d=>formatDate(d,{day:'numeric',month:'short'})).join(', ') : lesson.rule?.from || lesson.rule?.until ? [lesson.rule.from && 'С '+formatDate(lesson.rule.from), lesson.rule.until && (lesson.rule.from ? 'по ' : 'По ')+formatDate(lesson.rule.until)].filter(Boolean).join(' ') : '';
   // Time left is in the bar under the header; the card only says the class is on.
   const label = now ? 'идёт' : next ? `через ${duration(left)}` : '';
-  return <LessonAt.Provider value={{date,start:lesson.start}}><article className={`lesson ${lesson.type} ${now?'current':''} ${past?'past':''}`} onClick={event=>{if(!hw.editing && !(event.target as HTMLElement).closest('button,a,textarea,input,label'))hw.open();}}>
+  const kit=useLiquid();
+  const Card=kit?.GlassCard ?? "article";
+  return <LessonAt.Provider value={{date,start:lesson.start}}><Card className={`lesson ${lesson.type} ${now?'current':''} ${past?'past':''}`} onClick={event=>{if(!hw.editing && !(event.target as HTMLElement).closest('button,a,textarea,input,label'))hw.open();}}>
+
     <div className="lesson-time">
       <span className="range">{lesson.start}{!lesson.endUnknown && <span><i> – </i>{lesson.end}</span>}</span>
       {typeNames[lesson.type] && <span className={`tag ${lesson.type}`}>{typeNames[lesson.type]}</span>}
@@ -181,7 +186,7 @@ function LessonCard({lesson,date,today,clock,change,next,hw,absence,preferredTea
       {check && check.length>0 && <p className="check-note">Возможно, прочитано неточно ({check.join('; ')}). Сверь с PDF.</p>}
       {hw.task && !hw.editing && <button className={`hw-preview ${hw.task.done?'task-done':''}`} onClick={hw.open}>{hw.task.text}</button>}
       {hw.editing && hw.editor}
-  </article></LessonAt.Provider>;
+  </Card></LessonAt.Provider>;
 }
 
 export default function Home() {
@@ -200,6 +205,13 @@ export default function Home() {
   const scheduleArea = useRef<HTMLElement>(null);
   // The first visit opens the group window by itself (onboarding.tsx); until a group is picked it cannot be closed.
   const [onboarding,setOnboarding] = useState(needsOnboarding);
+  const kit=useLiquid();
+  const liquidStyle=useLiquidStyle();
+  useEffect(()=>{
+    if(!liquidStyle)return;
+    if(tab==='info')setTab('schedule');
+    if(mapFrom==='info')setMapFrom('schedule');
+  },[liquidStyle,tab,mapFrom]);
   const [pickerCourse,setPickerCourse] = useState(course), [groupsOpen,setGroupsOpen] = useState(onboarding);
   const table = useMemo(()=>applyAnnouncedLessons(saved.snapshot.schedule),[saved.snapshot.schedule]);
   const faculty = useMemo(() => readFaculty(saved.snapshot), [saved.snapshot]);
@@ -409,7 +421,7 @@ export default function Home() {
       {events}
       {list.length ? <div className={`list ${density} fill`}>{items}</div>
         : events.length ? null : kind.kind==='holiday' ? <div className="empty"><CalendarDays size={22}/><p>{kind.name}</p><small>Праздник, пар нет</small></div>
-        : kind.kind==='after' ? <div className="empty"><GraduationCap size={22}/><p>Занятия закончились {formatDate(kind.end)}</p><small>Дальше — зачёты и экзамены.</small><button className="text-button" onClick={()=>setTab('session')}>Открыть сессию</button></div>
+        : kind.kind==='after' ? <div className="empty"><GraduationCap size={22}/><p>Занятия закончились {formatDate(kind.end)}</p><small>Дальше — зачёты и экзамены.</small><Action className="text-button" onClick={()=>setTab('session')}>Открыть сессию</Action></div>
         : kind.kind==='before' ? <div className="empty"><CalendarDays size={22}/><p>Занятия начнутся {formatDate(kind.start)}</p></div>
         : <div className="empty"><CalendarDays size={22}/><p>Пар нет — отдыхай</p></div>}
     </section>;
@@ -439,12 +451,12 @@ export default function Home() {
   return <OpenRoom.Provider value={openRoom}><OpenTeacher.Provider value={teacherCard.open}><Wallpaper/><div className="shell" data-pane={paneDir}>
     <MsuDecor/>
     <header className="topbar">
-      <button className="brand" onClick={()=>{setPickerCourse(course);setGroupsOpen(true);}} aria-label={`Группа ${groupName}, сменить`}><span className="brandmark" aria-hidden="true"><i style={{maskImage:`url(${asset('brand/vmk-mark.png')})`, WebkitMaskImage:`url(${asset('brand/vmk-mark.png')})`}}/></span><span><small className="glass-only">МГУ · ВМК<i className={`brand-status ${tone}`} aria-hidden="true"/></small><strong>{groupName} группа <ChevronDown size={14}/></strong></span></button>
+      <Action className="brand" onClick={()=>{setPickerCourse(course);setGroupsOpen(true);}} aria-label={`Группа ${groupName}, сменить`}><span className="brandmark" aria-hidden="true"><i style={{maskImage:`url(${asset('brand/vmk-mark.png')})`, WebkitMaskImage:`url(${asset('brand/vmk-mark.png')})`}}/></span><span><small className="glass-only">МГУ · ВМК<i className={`brand-status ${tone}`} aria-hidden="true"/></small><strong>{groupName} группа <ChevronDown size={14}/></strong></span></Action>
       <div className="header-actions">
         <a className="vmk-link" href="https://cs.msu.ru/studies/schedule" target="_blank" rel="noreferrer" aria-label="Расписание на сайте ВМК">ВМК<ArrowUpRight size={13}/></a>
         {search.button}
         <ThemeButton/>
-        <button className="icon-button more-button" aria-label="Ещё" aria-haspopup="dialog" onClick={()=>setMoreOpen(true)}><Ellipsis size={20}/></button>
+        <Action className="icon-button more-button" aria-label="Ещё" aria-haspopup="dialog" onClick={()=>setMoreOpen(true)}><Ellipsis size={20}/></Action>
       </div>
     </header>
 
@@ -455,12 +467,12 @@ export default function Home() {
 
     <SectionTabs value={tab==='map' ? mapFrom : tab} onChange={switchTab}/>
 
-    {tab==='map' ? <><button className="map-back" onClick={()=>{setTab(mapFrom);scrollTo({top:0});}}><ChevronLeft size={18}/>{mapFrom==='calendar'?'Календарь':mapFrom==='session'?'Сессия':mapFrom==='info'?'Полезное':'Расписание'}</button><Deferred fallback={<p className="personal-hint">Загружаем карту…</p>}><CampusMap target={mapTarget?.to ?? null} fromHint={mapTarget?.from ?? null} key={mapTarget?.n ?? 0}>
+    {tab==='map' ? <><Action className="map-back" onClick={()=>{setTab(mapFrom);scrollTo({top:0});}}><ChevronLeft size={18}/>{mapFrom==='calendar'?'Календарь':mapFrom==='session'?'Сессия':mapFrom==='info'?'Полезное':'Расписание'}</Action><Deferred fallback={<p className="personal-hint">Загружаем карту…</p>}><CampusMap target={mapTarget?.to ?? null} fromHint={mapTarget?.from ?? null} key={mapTarget?.n ?? 0}>
       {nextLesson && <button onClick={()=>openRoom(roomFor(nextLesson,subgroups.selected),today,nextLesson.start)}>К паре {nextLesson.start}: {roomFor(nextLesson,subgroups.selected)}</button>}
     </CampusMap></Deferred></> : tab==='calendar' ? <main className="session-main pane" key="calendar">
       <Deferred fallback={<p role="status">Загружаем календарь…</p>}><TermCalendar term={faculty.term} sessions={[faculty.session, ...faculty.archive].filter((s):s is Session=>!!s)} group={groupName} today={today} academicYear={data.year}
         classesOn={date=>lessonsOn(data,date).length} dataKey={saved.snapshot.attemptedAt+groupName} openDay={date=>{setView('day');go(date);setTab('schedule');scrollTo({top:0});}}/></Deferred>
-      <button className="changes-button stats-open" onClick={()=>setStatsOpen(true)}><CalendarRange size={17}/><span><b>Сколько пар</b><small>по предметам и в сравнении с другими группами</small></span><ChevronRight size={18}/></button>
+      <Action className="changes-button stats-open" onClick={()=>setStatsOpen(true)}><CalendarRange size={17}/><span><b>Сколько пар</b><small>по предметам и в сравнении с другими группами</small></span><ChevronRight size={18}/></Action>
     </main> : tab==='info' ? <main className="session-main pane" key="info">
       <Deferred fallback={<p role="status">Загружаем материалы…</p>}><UsefulView table={table} group={groupName} streams={streamList.map(s=>({title:s.title, groups:s.groups}))}/></Deferred>
     </main> : tab==='session' ? <main className="session-main pane" key="session">
@@ -475,7 +487,7 @@ export default function Home() {
           {view==='day' && near && <span className="e-rel">{near}</span>}
           {parity!=null && <span className="e-week">{parity?'нечётная':'чётная'} неделя</span>}
           {view==='day' && <span className="count">{lessonCount(selectedLessons.length)}{dayStart && <span className="day-end"> · {dayStart}–{dayEnd}</span>}</span>}
-          {pinned!==null && <button className="text-button" onClick={()=>go(focus)}>{focus===today?'Сегодня':'К ближайшим'}</button>}
+          {pinned!==null && <Action className="text-button" onClick={()=>go(focus)}>{focus===today?'Сегодня':'К ближайшим'}</Action>}
           <button className={`status ${tone}`} onClick={()=>setStatusOpen(true)} aria-label={`Статус проверки: ${statusText}`}>
             <span className="status-icon">{!online?<WifiOff size={12}/>:busy?<RefreshCw size={12} className="spin"/>:<span className="status-dot"/>}</span>
             <span aria-live="polite">{statusText}</span>
@@ -487,12 +499,12 @@ export default function Home() {
     {/* The strip is a row of weeks in its own snap scroller: a new week slides in whole, the numbers never change in place.
         A swipe of the strip opens the same weekday of that week. Dots under a number: how many classes that day. */}
     <nav className="date-navigation" aria-label="Выбрать день">
-      <button className="icon-button" aria-label={view==='day'?'Предыдущий день':'Предыдущая неделя'} onClick={()=>shift(-1)}><ChevronLeft/></button>
+      <Action className="icon-button" aria-label={view==='day'?'Предыдущий день':'Предыдущая неделя'} onClick={()=>shift(-1)}><ChevronLeft/></Action>
       <SnapPager key={'strip'+rangeStart} className="week-strip" count={weekTotal} index={weekIndex} keep={Math.floor(span(rangeStart,focus)/7)} label="Недели" handle={strip}
         onSettle={i=>settleOn(addDays(rangeStart,7*i+weekday(selected)))}
         render={i=>{const start=addDays(rangeStart,7*i), end=addDays(start,6); return <LiveDay selected={selected}>{d=>
           <StripWeek start={start} data={data} today={today} pressed={view==='day' && d>=start && d<=end ? d : ''} onPick={pickDay}/>}</LiveDay>;}}/>
-      <button className="icon-button" aria-label={view==='day'?'Следующий день':'Следующая неделя'} onClick={()=>shift(1)}><ChevronRight/></button>
+      <Action className="icon-button" aria-label={view==='day'?'Следующий день':'Следующая неделя'} onClick={()=>shift(1)}><ChevronRight/></Action>
     </nav>
     {/* Стекло: under the strip, the chosen day in large type — it is what the page is about — and one quiet line under
         it. «Неделя»/«День» and «К ближайшим» sit on its right. Each line has a fixed height whatever the day, and
@@ -502,21 +514,21 @@ export default function Home() {
         <h1>{view==='day' ? nearOf(d) || dayNames[weekday(d)] : 'Неделя'}</h1>
         <p>{view==='day' ? aboutDay(d) : <>{weekRange} · {lessonCount(shownWeekCount)}{parity!=null && ` · ${parity?'нечётная':'чётная'}`}</>}</p>
       </div>
-      <button className="dayhead-back" data-on={away || undefined} tabIndex={away ? 0 : -1} aria-hidden={!away || undefined} onClick={()=>go(focus)}>{focus===today?'Сегодня':'К ближайшим'}</button>
-      <button className="view-toggle" aria-pressed={view==='week'} onClick={()=>{setView(view==='week'?'day':'week');scrollTo({top:0});}}>{view==='week'?'День':'Неделя'}</button>
+      <Action className="dayhead-back" data-on={away || undefined} tabIndex={away ? 0 : -1} aria-hidden={!away || undefined} onClick={()=>go(focus)}>{focus===today?'Сегодня':'К ближайшим'}</Action>
+      {kit?<kit.GlassTabs size="sm" aria-label="Вид расписания" value={view} onValueChange={v=>{setView(v);scrollTo({top:0});}} options={[{value:"day",label:"День"},{value:"week",label:"Неделя"}]}/>: <button className="view-toggle" aria-pressed={view==='week'} onClick={()=>{setView(view==='week'?'day':'week');scrollTo({top:0});}}>{view==='week'?'День':'Неделя'}</button>}
     </div>;}}</LiveDay>
 
     <main ref={scheduleArea}>
       {recent.length>0 && <section className="changes-banner" aria-label="Изменения расписания">
         <div><b>ВМК изменил расписание{unseen[0] ? ` · от ${unseen[0].date}` : ''}</b>
         <span>У группы {groupName}: {recent.length} {plural(recent.length,['изменение','изменения','изменений'])}. {[...new Set(recent.map(c=>shortDays[c.day]))].join(', ')} — отмечены в расписании.</span></div>
-        <div className="changes-banner-actions"><button onClick={()=>setChangesOpen(true)}>Что поменялось</button><button className="quiet" onClick={hideChanges}>Убрать отметки</button></div>
+        <div className="changes-banner-actions"><Action onClick={()=>setChangesOpen(true)}>Что поменялось</Action><button className="quiet" onClick={hideChanges}>Убрать отметки</button></div>
       </section>}
       {freshNotices.length>0 && <section className="notices" aria-label="Объявления ВМК">
-        <div className="notices-head"><strong>Объявление ВМК</strong><button className="dismiss-message" aria-label="Прочитано" onClick={dismissNotices}><X size={15}/></button></div>
+        <div className="notices-head"><strong>Объявление ВМК</strong><Action className="dismiss-message" aria-label="Прочитано" onClick={dismissNotices}><X size={15}/></Action></div>
         {freshNotices.map(n=><p key={n}>{n}</p>)}
       </section>}
-      {message && <div className="message" role="status"><span>{message}{history.length>0 && message!=='Изменений нет' && <button className="message-more" onClick={()=>setChangesOpen(true)}>Что поменялось у всех групп</button>}</span><button className="dismiss-message" aria-label="Закрыть уведомление" onClick={()=>setMessage('')}><X size={15}/></button></div>}
+      {message && <div className="message" role="status"><span>{message}{history.length>0 && message!=='Изменений нет' && <Action className="message-more" onClick={()=>setChangesOpen(true)}>Что поменялось у всех групп</Action>}</span><Action className="dismiss-message" aria-label="Закрыть уведомление" onClick={()=>setMessage('')}><X size={15}/></Action></div>}
       {view==='day'
         ? <SnapPager key={'days'+rangeStart} className="pager" count={dayTotal} index={dayIndex} near={2} keep={span(rangeStart,focus)} label="Дни"
             render={i=>renderPage('day:'+addDays(rangeStart,i))} onSettle={i=>settleOn(addDays(rangeStart,i))} onPeek={i=>peekDay(addDays(rangeStart,i))}/>
@@ -525,7 +537,7 @@ export default function Home() {
     </main>
 
     <footer className="footer">
-      <div className="footer-links"><button className={view==='week'?'fresh-view':''} aria-pressed={view==='week'} onClick={()=>{setView(view==='week'?'day':'week');scrollTo({top:0});}}>{view==='week'?'По дням':'Вся неделя'}</button><button className="footer-count" onClick={()=>setStatsOpen(true)}>{weekCount} {plural(weekCount,['пара','пары','пар'])} в неделю</button>{history.length>0 && <button className={Date.now()-Date.parse(history[0].detectedAt)<RECENT?'fresh-changes':''} onClick={()=>setChangesOpen(true)}>Изменения</button>}{subgroups.button}{faculty.contacts && <button onClick={()=>setContactsOpen(true)}>Учебная часть</button>}{calendar.button}{pdfUrl && <button onClick={()=>setPdfOpen(true)}>PDF</button>}</div>
+      <div className="footer-links"><button className={view==='week'?'fresh-view':''} aria-pressed={view==='week'} onClick={()=>{setView(view==='week'?'day':'week');scrollTo({top:0});}}>{view==='week'?'По дням':'Вся неделя'}</button><Action className="footer-count" onClick={()=>setStatsOpen(true)}>{weekCount} {plural(weekCount,['пара','пары','пар'])} в неделю</Action>{history.length>0 && <Action className={Date.now()-Date.parse(history[0].detectedAt)<RECENT?'fresh-changes':''} onClick={()=>setChangesOpen(true)}>Изменения</Action>}{subgroups.button}{faculty.contacts && <Action onClick={()=>setContactsOpen(true)}>Учебная часть</Action>}{calendar.button}{pdfUrl && <Action onClick={()=>setPdfOpen(true)}>PDF</Action>}</div>
       <div className="footer-meta">
         <button className={`status glass-only ${tone}`} onClick={()=>setStatusOpen(true)} aria-label={`Статус проверки: ${statusText}`}>
           <span className="status-icon">{!online?<WifiOff size={12}/>:busy?<RefreshCw size={12} className="spin"/>:<span className="status-dot"/>}</span>
@@ -554,8 +566,8 @@ export default function Home() {
       </dl>
       {pdfError && <p className="personal-hint">{pdfError}</p>}
       {checks.length>0 && <div className="status-error check-list"><b>Стоит сверить с PDF</b>{checks.map(w=><p key={w.id+w.text}>{w.day>=0 ? `${dayNames[w.day]}, ${w.start} · ${w.title}: ` : ''}{w.text}</p>)}</div>}
-      <button className="save-task" onClick={()=>refresh(true)} disabled={busy || !online}><RefreshCw size={15} className={busy?'spin':''}/> {busy?'Обновляем…':'Обновить'}</button>
-      {history.length>0 && <button className="changes-button" onClick={()=>{setStatusOpen(false);setChangesOpen(true);}}><History size={17}/><span><b>Изменения расписания</b><small>последнее — от {history[0].date}, по всем группам</small></span><ChevronRight size={18}/></button>}
+      <Action className="save-task" onClick={()=>refresh(true)} disabled={busy || !online}><RefreshCw size={15} className={busy?'spin':''}/> {busy?'Обновляем…':'Обновить'}</Action>
+      {history.length>0 && <Action className="changes-button" onClick={()=>{setStatusOpen(false);setChangesOpen(true);}}><History size={17}/><span><b>Изменения расписания</b><small>последнее — от {history[0].date}, по всем группам</small></span><ChevronRight size={18}/></Action>}
       <div className="source-links"><a href="https://cs.msu.ru/studies/schedule" target="_blank" rel="noreferrer">Сайт ВМК<ArrowUpRight size={14}/></a><a href={`https://github.com/${import.meta.env.VITE_REPO || 'mgucs/vmk-114-schedule'}/actions/workflows/pages.yml`} target="_blank" rel="noreferrer">История проверок<ArrowUpRight size={14}/></a></div>
     </DialogContent></Dialog>
     {statsOpen && <Deferred onClose={()=>setStatsOpen(false)}><StatsDialog open={statsOpen} onOpenChange={setStatsOpen} table={table} term={faculty.term} group={groupName} today={today} clock={clock}
@@ -583,14 +595,14 @@ export default function Home() {
       <DialogTitle>Ещё</DialogTitle>
       <DialogDescription className="sr-only">Пропуски, изменения, подгруппы, учебная часть, PDF и статус расписания</DialogDescription>
       <div className="more-list" onClick={e=>{if((e.target as Element).closest('button,a'))setMoreOpen(false);}}>
-        <button type="button" aria-label="Пропуски" onClick={()=>setAbsencesOpen(true)}>Пропуски</button>
-        {history.length>0 && <button className={Date.now()-Date.parse(history[0].detectedAt)<RECENT?'fresh-changes':''} onClick={()=>setChangesOpen(true)}>Изменения расписания</button>}
-        <button onClick={()=>setStatsOpen(true)}>Сколько пар · {weekCount} в неделю</button>
+        <Action type="button" aria-label="Пропуски" onClick={()=>setAbsencesOpen(true)}>Пропуски</Action>
+        {history.length>0 && <Action className={Date.now()-Date.parse(history[0].detectedAt)<RECENT?'fresh-changes':''} onClick={()=>setChangesOpen(true)}>Изменения расписания</Action>}
+        <Action onClick={()=>setStatsOpen(true)}>Сколько пар · {weekCount} в неделю</Action>
         {subgroups.button}
         {homework.listButton}
         {calendar.button}
-        {pdfUrl && <button onClick={()=>setPdfOpen(true)}>PDF расписания</button>}
-        {faculty.contacts && <button onClick={()=>setContactsOpen(true)}>Учебная часть</button>}
+        {pdfUrl && <Action onClick={()=>setPdfOpen(true)}>PDF расписания</Action>}
+        {faculty.contacts && <Action onClick={()=>setContactsOpen(true)}>Учебная часть</Action>}
         {appIcon.button}
         <a href="https://cs.msu.ru/studies/schedule" target="_blank" rel="noreferrer">Расписание на сайте ВМК<ArrowUpRight size={15}/></a>
       </div>
@@ -604,17 +616,17 @@ export default function Home() {
         pdf={updatedPdfs[i]}/>)
         : <p className="personal-hint">С момента запуска проверки ВМК расписание не менял. Сейчас на сайте версия от {data.sourceDate}.</p>}
       {history.length>0 && (recent.length>0
-        ? <button className="changes-button" onClick={()=>{hideChanges();setChangesOpen(false);}}><X size={17}/><span><b>Убрать отметки из расписания</b><small>карточки пар и баннер станут обычными; история останется здесь</small></span></button>
-        : seen && Date.now()-Date.parse(history[0].detectedAt)<RECENT && <button className="changes-button" onClick={showChanges}><History size={17}/><span><b>Снова отметить изменённые пары</b><small>в расписании за последнюю неделю</small></span></button>)}
+        ? <Action className="changes-button" onClick={()=>{hideChanges();setChangesOpen(false);}}><X size={17}/><span><b>Убрать отметки из расписания</b><small>карточки пар и баннер станут обычными; история останется здесь</small></span></Action>
+        : seen && Date.now()-Date.parse(history[0].detectedAt)<RECENT && <Action className="changes-button" onClick={showChanges}><History size={17}/><span><b>Снова отметить изменённые пары</b><small>в расписании за последнюю неделю</small></span></Action>)}
     </DialogContent></Dialog>
     {/* Groups as circles, a stream per row — the same language as the week strip; the chosen group is filled. */}
     <Dialog open={groupsOpen} onOpenChange={open=>{if(open || !onboarding)setGroupsOpen(open);}}><DialogContent className="changes-dialog groups-sheet" showCloseButton={!onboarding} onOpenAutoFocus={e=>{if(onboarding)e.preventDefault();}}>
       {onboarding ? <><DialogTitle>Какая у тебя группа?</DialogTitle><DialogDescription>Расписание ВМК. Сменить группу можно в любой момент — нажми на её номер вверху.</DialogDescription></>
         : <><DialogTitle>Группа</DialogTitle><DialogDescription>Расписание всех групп доступно и без интернета.</DialogDescription></>}
       {(()=>{const mine=!onboarding && pickerCourse===course && streamList.find(st=>st.groups.includes(groupName));return mine && <div className="groups-current glass-only"><b>{groupName}</b><span>{mine.title}<br/>группы {mine.range}</span></div>;})()}
-      {secondTable && <div className="agenda-tabs" role="group" aria-label="Курс">{[1,2].map(n=><button key={n} aria-pressed={pickerCourse===n} onClick={()=>setPickerCourse(n)}>{n} курс</button>)}</div>}
+      {secondTable && (kit?<kit.GlassTabs aria-label="Курс" value={String(pickerCourse)} onValueChange={v=>setPickerCourse(Number(v) as 1|2)} options={[{value:"1",label:"1 курс"},{value:"2",label:"2 курс"}]}/>: <div className="agenda-tabs" role="group" aria-label="Курс">{[1,2].map(n=><button key={n} aria-pressed={pickerCourse===n} onClick={()=>setPickerCourse(n)}>{n} курс</button>)}</div>)}
       <GroupPicker list={pickerStreams} current={onboarding ? '' : groupName} onPick={setGroup}/>
-      {!onboarding && pickerCourse===course && <button className="share-group" onClick={shareGroup}><Share2 size={16}/> Поделиться группой {groupName}</button>}
+      {!onboarding && pickerCourse===course && <Action className="share-group" onClick={shareGroup}><Share2 size={16}/> Поделиться группой {groupName}</Action>}
       {shared && <p className="personal-hint share-result">{shared}</p>}
     </DialogContent></Dialog>
   </div></OpenTeacher.Provider></OpenRoom.Provider>;

@@ -1,4 +1,3 @@
-/* The label stays under the lens. Its scale follows the distance from the optical centre. */
 .session-pager {
   --page:var(--position,var(--selected));
   --slide:transform .23s cubic-bezier(.22,.86,.27,1);
@@ -18,8 +17,6 @@
   font-size:clamp(12.5px,3.55vw,14px); font-weight:600; line-height:1.2;
   touch-action:none; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent;
 }
-.session-switch canvas {position:absolute;z-index:2;max-width:none;pointer-events:none;width:0;height:0;}
-.session-switch[data-glass-moving] .session-lens {visibility:hidden;}
 .session-switch button {
   position:relative; height:40px; min-width:0; padding:0; border:0; border-radius:inherit;
   background:transparent; color:var(--muted-foreground); font:inherit; letter-spacing:-.015em; cursor:pointer;
@@ -48,44 +45,13 @@
 [data-style=glass] .session-switch button[aria-selected=false] {
   color:color-mix(in srgb,var(--foreground) 34%,var(--muted-foreground));
 }
-[data-style=glass] .session-lens { z-index:1; }
-[data-style=glass] .session-glass {
-  /* No opaque base. Light catches the bevel and passes through the centre. */
-  background:linear-gradient(165deg,#fff3,transparent 34%,transparent 73%,#ffffff13),#ffffff12;
-  box-shadow:inset 0 1px 2px #ffffff70,inset 0 -1px 2px #ffffff35,inset 0 0 0 1px #ffffff40,
-    0 2px 6px #071a3329,0 6px 15px -6px #071a3326;
-  transition:transform .14s ease-out,box-shadow .14s;
-}
-[data-style=glass][data-scheme=light] .session-glass { background:linear-gradient(165deg,#ffffff95,transparent 36%,#ffffff20),#ffffff2b; }
-[data-style=glass] .session-glass::before, [data-style=glass] .session-glass::after {
-  content:""; position:absolute; inset:0; border-radius:inherit; padding:1.25px;
-  background:linear-gradient(135deg,#fff 3%,#ffffff36 27%,transparent 43%,#ffffff23 72%,#ffffffec 93%);
-  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
-  -webkit-mask-composite:xor; mask-composite:exclude;
-}
-[data-style=glass] .session-glass::after {
-  inset:2px; padding:1px; opacity:.5;
-  background:radial-gradient(ellipse 32% 45% at var(--shine,32%) 0%,white,transparent),
-    linear-gradient(40deg,#ffffff94,transparent 25%,transparent 82%,#ffffff9e);
-}
-@media (prefers-reduced-motion:no-preference) {
-  [data-style=glass] .session-pager:is([data-dragging],[data-pressed]) .session-glass {
-    transform:scale(1.075,1.22); transition-duration:.09s;
-    background:radial-gradient(ellipse 38% 18% at var(--shine,28%) 3%,#ffffff68,transparent),
-      radial-gradient(ellipse 36% 14% at calc(100% - var(--shine,28%)) 98%,#ffffff40,transparent);
-    box-shadow:inset 0 0 0 1px #ffffff66,inset 0 2px 4px #ffffff42,inset 0 -2px 5px #ffffff27,
-      inset 3px 0 3px -1px #bdeaff70,inset -3px 0 3px -1px #fff3da68,
-      0 1px 2px #06182630,0 8px 16px -4px #041e4042;
-    -webkit-backdrop-filter:saturate(165%) contrast(110%); backdrop-filter:saturate(165%) contrast(110%);
-  }
-  [data-style=glass] .session-pager:is([data-dragging],[data-pressed]) .session-glass::after { opacity:1; }
-}
-@media (prefers-reduced-transparency:reduce) {
-  [data-style=glass] .session-switch { background:var(--muted); -webkit-backdrop-filter:none; backdrop-filter:none; }
-  [data-style=glass] .session-lens { z-index:-1; }
-  [data-style=glass] .session-lens .session-glass { background:var(--card)!important; backdrop-filter:none!important; -webkit-backdrop-filter:none!important; }
-}
+[data-style=glass] .session-glass {background:#fff;box-shadow:0 1px 5px #071a3320;}
+[data-style=glass] .session-switch button[aria-selected=true] {color:#192333;}
+[data-style=glass] .session-pager[data-dragging] .session-glass {background:var(--card);}
+[data-style=glass] .session-pager[data-dragging] button {color:var(--foreground);}
+.liquid-session > [role=radiogroup] [role=radio] {flex:1;min-width:0;padding-inline:0;font-size:clamp(12px,3.55vw,14px);}
+
 @media (forced-colors:active) {
-  .session-lens { display:none; }
-  .session-switch button[aria-selected=true] { outline:2px solid Highlight; }
+  .session-lens {display:none;}
+  .session-switch button[aria-selected=true] {outline:2px solid Highlight;}
 }

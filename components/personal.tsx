@@ -1,3 +1,4 @@
+import {Action,useLiquid} from './liquid';
 import type {announcedSession} from '../lib/announced-credits.mjs';
 import React,{useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {CalendarPlus} from 'lucide-react';
@@ -9,6 +10,7 @@ import {LIQUID_DEFAULT,applyLiquid,loadLiquid} from '../lib/liquid.mjs';
 
 // «Жидкое стекло»: matte ↔ clear, applied live while the thumb moves and saved when it is let go.
 export function LiquidSlider(){
+  const kit=useLiquid();
   const [value,setValue]=useState(loadLiquid);
   // The thumb moves with React's state; the photo follows through one variable on the wallpaper (lib/liquid.mjs).
   const change=(v:number)=>{setValue(v);applyLiquid(v);};
@@ -17,11 +19,11 @@ export function LiquidSlider(){
   const save=(v:number)=>{peek(false);applyLiquid(v,true);};
   return <div className="liquid-slider">
     <div className="liquid-head"><strong>Фон</strong><span>{value<20?'светлый':value<45?'обычный':value<75?'приглушённый':'тёмный'}</span></div>
-    <input type="range" min={0} max={100} step={1} value={value} aria-label="Фон: от светлого к тёмному"
+    {kit?<kit.RangeSlider min={0} max={100} step={1} label="Яркость фона" value={value} onChange={v=>{change(v);save(v);}}/>:<input type="range" min={0} max={100} step={1} value={value} aria-label="Фон: от светлого к тёмному"
       style={{'--v':`${value}%`} as React.CSSProperties}
       onPointerDown={()=>peek(true)} onPointerCancel={()=>peek(false)} onLostPointerCapture={()=>peek(false)}
-      onChange={e=>change(Number(e.target.value))} onPointerUp={e=>save(Number(e.currentTarget.value))} onKeyUp={e=>save(Number(e.currentTarget.value))} onBlur={e=>save(Number(e.currentTarget.value))}/>
-    <div className="liquid-ends"><span>Светлее</span><button className="text-button" onClick={()=>{change(LIQUID_DEFAULT);save(LIQUID_DEFAULT);}}>Сбросить</button><span>Темнее</span></div>
+      onChange={e=>change(Number(e.target.value))} onPointerUp={e=>save(Number(e.currentTarget.value))} onKeyUp={e=>save(Number(e.currentTarget.value))} onBlur={e=>save(Number(e.currentTarget.value))}/>}
+    <div className="liquid-ends"><span>Светлее</span><Action className="text-button" onClick={()=>{change(LIQUID_DEFAULT);save(LIQUID_DEFAULT);}}>Сбросить</Action><span>Темнее</span></div>
   </div>;
 }
 
@@ -30,6 +32,7 @@ export function ThemeSettings({choice,pick,style,pickStyle,setOpen}:Sheet & {
   choice:string;pick:(value:string)=>void;style:string;pickStyle:(value:string)=>void;
 }){
   // Dark / light / system: the dial shows only that scheme's themes. Switching the scheme puts on its МГУ theme.
+  const kit=useLiquid();
   const schemeOf=(c:string)=>c==='auto'?'auto':(THEMES.find(t=>t[0]===c)?.[2]||'dark');
   const [scheme,setScheme]=useState(()=>schemeOf(choice));
   function chooseScheme(next:'dark'|'light'|'auto'){setScheme(next);if(next==='auto')pick('auto');else if(schemeOf(choice)!==next)pick(next==='dark'?'msu':'msu-light');}
@@ -40,14 +43,15 @@ export function ThemeSettings({choice,pick,style,pickStyle,setOpen}:Sheet & {
     <Dialog open onOpenChange={setOpen}><DialogContent className="changes-dialog settings-sheet">
       <DialogTitle className="sr-only">Оформление</DialogTitle><DialogDescription className="sr-only">Стиль и цветовая тема, сохраняются на этом устройстве</DialogDescription>
       <Dial className="style-dial" label="Стиль" items={styleItems} value={style} onPick={pickStyle}/>
-      <div className="scheme-switch" role="radiogroup" aria-label="Тёмные или светлые темы">
+      {kit?<kit.GlassTabs aria-label="Цветовая схема" value={scheme as "dark"|"light"|"auto"} onValueChange={chooseScheme}
+        options={[{value:'dark',label:'Тёмные'},{value:'light',label:'Светлые'},{value:'auto',label:'Авто'}]}/>:<div className="scheme-switch" role="radiogroup" aria-label="Тёмные или светлые темы">
         {([['dark','Тёмные'],['light','Светлые'],['auto','Авто']] as const).map(([k,label])=><button key={k} role="radio" aria-checked={scheme===k} onClick={()=>chooseScheme(k)}>{label}</button>)}
-      </div>
+      </div>}
       {scheme==='auto'
         ? <p className="dial-name">Как в системе</p>
         : <><Dial key={scheme} className="theme-dial" label="Тема" items={themeItems} value={choice} onPick={pick}/>
           <p className="dial-name">{THEMES.find(t=>t[0]===choice)?.[1]||''}</p></>}
-      {style==='glass' && <LiquidSlider/>}
+      {(style==='glass'||style==='liquid') && <LiquidSlider/>}
     </DialogContent></Dialog>
   </>;
 }

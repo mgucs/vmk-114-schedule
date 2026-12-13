@@ -1,3 +1,4 @@
+import {Action} from '@/components/liquid';
 import {readSubgroups,writeSubgroups} from '../lib/storage.mjs';
 import {useEffect,useState} from 'react';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from './ui/dialog';
@@ -35,7 +36,7 @@ export function useSubgroups(lessons:{title:string;detail:string}[],group:string
     {[...subjects].map(([subject,names],index)=><div className="subgroup-field" key={subject}><label htmlFor={`subgroup-${index}`}>{subject}</label><select id={`subgroup-${index}`} value={draft[subject]||''} onChange={event=>setDraft({...draft,[subject]:event.target.value})}><option value="">Все подгруппы</option>{draft[subject]&&!names.has(draft[subject])&&<option value={draft[subject]}>{draft[subject]} — больше нет в PDF</option>}{[...names].map(name=><option value={name} key={name}>{name}</option>)}</select></div>)}
     {!subjects.size&&<p>В текущем расписании нет занятий с несколькими подгруппами.</p>}
     <p className="personal-hint">Общие лекции остаются. Если выбранного преподавателя нет в новом PDF, покажем все варианты и предупредим.</p>
-    {error&&<p role="alert">{error}</p>}<button className="save-task" onClick={save}>Сохранить выбор</button>
+    {error&&<p role="alert">{error}</p>}<Action className="save-task" onClick={save}>Сохранить выбор</Action>
   </DialogContent></Dialog>;
   return {selected,button,dialog,subjects,store};
 }

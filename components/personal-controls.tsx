@@ -1,3 +1,4 @@
+import {Action} from '@/components/liquid';
 import type {announcedSession} from '../lib/announced-credits.mjs';
 import {lazy,useEffect,useState} from 'react';
 import {Palette} from 'lucide-react';
@@ -9,12 +10,17 @@ import {Dialog,DialogContent,DialogTitle,DialogDescription} from './ui/dialog';
 const ThemeSettings=lazy(()=>import('./personal').then(m=>({default:m.ThemeSettings})));
 const CalendarExport=lazy(()=>import('./personal').then(m=>({default:m.CalendarExport})));
 const loadStyle=()=>{const s=readStorage(storageKeys.style);return STYLES.some(x=>x[0]===s)?s!:'glass';};
+function applyStyle(style:string){
+  const root=document.documentElement;
+  root.dataset.style=style==='liquid'?'glass':style;
+  root.toggleAttribute('data-liquid',style==='liquid');
+}
 function applyTheme(choice:string,style=loadStyle()){
   const name=choice==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'midnight':'snow'):choice;
   const theme=THEMES.find(t=>t[0]===name)||THEMES.find(t=>t[0]==='paper')!;
   document.documentElement.dataset.theme=theme[0];
   document.documentElement.dataset.scheme=theme[2];
-  document.documentElement.dataset.style=style;
+  applyStyle(style);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme[3][0]);
 }
 function useStyleChoice() {
@@ -22,7 +28,7 @@ function useStyleChoice() {
   function pickStyle(name:string){
     if(!STYLES.some(s=>s[0]===name))return;
     setStyle(name);writeStorage(storageKeys.style,name);
-    document.documentElement.dataset.style=name;
+    applyStyle(name);
   }
   return [style,pickStyle] as const;
 }
@@ -39,7 +45,7 @@ export function ThemeButton() {
   },[choice,style]);
   function pick(name:string){setChoice(name);writeStorage(storageKeys.theme,name);}
   return <>
-    <button className="icon-button" aria-label="Оформление" title="Оформление" onClick={()=>setOpen(true)}><Palette size={18}/></button>
+    <Action className="icon-button" aria-label="Оформление" title="Оформление" onClick={()=>setOpen(true)}><Palette size={18}/></Action>
     {open && <Deferred onClose={()=>setOpen(false)}><ThemeSettings setOpen={setOpen} choice={choice} pick={pick} style={style} pickStyle={pickStyle}/></Deferred>}
   </>;
 }

@@ -1,3 +1,4 @@
+import {Action,useLiquid} from './liquid';
 import {useEffect,useRef,useState} from 'react';
 import {NotebookPen,Check} from 'lucide-react';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from './ui/dialog';
@@ -23,23 +24,24 @@ export function useHomework(group:string,onPick:(date:string,lessonId:string)=>v
 }
 
 export function HomeworkButton({task,onClick}:{task?:Task;onClick:()=>void}){
-  return <button className={'homework-button '+(task?'has-task':'')} aria-label={task?'Открыть задание':'Добавить задание'} onClick={onClick}>{task?.done?<Check size={13}/>:task?<NotebookPen size={13}/>:null}<span>{task?(task.done?'Сделано':'ДЗ'):'+ ДЗ'}</span></button>;
+  return <Action className={'homework-button '+(task?'has-task':'')} aria-label={task?'Открыть задание':'Добавить задание'} onClick={onClick}>{task?.done?<Check size={13}/>:task?<NotebookPen size={13}/>:null}<span>{task?(task.done?'Сделано':'ДЗ'):'+ ДЗ'}</span></Action>;
 }
 
 export function HomeworkEditor({task,onSave,onToggle,onClose,error}:{task:Task;onSave:(t:Task)=>boolean;onToggle:()=>void;onClose:()=>void;error:string}){
   const [text,setText]=useState(task.text);
   const area=useRef<HTMLTextAreaElement>(null);
   useEffect(()=>{area.current?.focus();setTimeout(()=>area.current?.scrollIntoView({block:'center',behavior:'smooth'}),250);},[]);
+  const kit=useLiquid();
   function done(){if(onSave({...task,text}))onClose();}
   return <div className="homework-editor">
     <textarea ref={area} aria-label="Домашнее задание" rows={3} maxLength={4000} value={text} onChange={e=>setText(e.target.value)} placeholder="Что задали…" onKeyDown={e=>{if(e.key==='Escape')onClose();}}/>
     {error&&<p role="alert" className="personal-hint">{error}</p>}
     <div className="homework-actions">
-      {task.text&&<label className="task-toggle"><input type="checkbox" checked={task.done} onChange={onToggle}/>Сделано</label>}
+      {task.text&&(kit?<kit.Checkbox checked={task.done} onChange={onToggle} label="Сделано"/>:<label className="task-toggle"><input type="checkbox" checked={task.done} onChange={onToggle}/>Сделано</label>)}
       <span/>
       {task.text&&<button className="text-button danger" onClick={()=>{onSave({...task,text:''});onClose();}}>Удалить</button>}
-      <button className="text-button" onClick={onClose}>Отмена</button>
-      <button className="small-primary" onClick={done}>Сохранить</button>
+      <Action className="text-button" onClick={onClose}>Отмена</Action>
+      <Action className="small-primary" onClick={done}>Сохранить</Action>
     </div>
   </div>;
 }

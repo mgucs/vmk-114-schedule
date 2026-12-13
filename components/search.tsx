@@ -1,3 +1,4 @@
+import {Action} from '@/components/liquid';
 import {useMemo,useState,type ReactNode} from 'react';
 import {Search,X} from 'lucide-react';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from './ui/dialog';
@@ -19,7 +20,7 @@ export function useSearch({table,term,dates,today,clock,group,room}:{table:any;t
   const shownDay=day ?? (todayDay>=0&&todayDay<6?todayDay:0);
   const onDate=(row:Row)=>occursOn(row,dates[row.day],term);
   const results=(searchLessons(index,query,shownDay) as Row[]).filter(onDate);
-  const button=<button className="icon-button" aria-label="Поиск по всем группам" title="Поиск: преподаватель, предмет, аудитория" onClick={()=>{setDay(null);setOpen(true);}}><Search size={18}/></button>;
+  const button=<Action className="icon-button" aria-label="Поиск по всем группам" title="Поиск: преподаватель, предмет, аудитория" onClick={()=>{setDay(null);setOpen(true);}}><Search size={18}/></Action>;
   const dialog=<Dialog open={open} onOpenChange={setOpen}><DialogContent className="changes-dialog search-dialog">
     <DialogTitle>Поиск</DialogTitle>
     <DialogDescription>Преподаватель, предмет, аудитория или группа — по всему {second ? 'второму' : 'первому'} курсу.</DialogDescription>

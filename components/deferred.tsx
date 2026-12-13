@@ -1,3 +1,4 @@
+import {Action} from '@/components/liquid';
 import {Component, Suspense, type ReactNode} from 'react';
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from './ui/dialog';
 
@@ -13,7 +14,7 @@ export class Deferred extends Component<Props> {
     if (!onClose) return <p role="alert">Раздел не загрузился. {hint}</p>;
     return <Dialog open onOpenChange={open=>{if(!open)onClose();}}><DialogContent className="changes-dialog">
       <DialogTitle>Раздел не загрузился</DialogTitle><DialogDescription>{hint}</DialogDescription>
-      <button className="text-button" onClick={onClose}>Закрыть</button>
+      <Action className="text-button" onClick={onClose}>Закрыть</Action>
     </DialogContent></Dialog>;
   }
 }
