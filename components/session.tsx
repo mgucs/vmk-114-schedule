@@ -1,6 +1,7 @@
 import {isCurrent} from '@/lib/session-state';
 import {useState, type ReactNode} from 'react';
 import {ArrowUpRight} from 'lucide-react';
+import {SessionPager, type SessionPage} from './session-pager';
 import {ExamQuestions} from './exam-questions';
 import {announcedSession, announcedTime, announcedType} from '../lib/announced-credits.mjs';
 
@@ -32,29 +33,17 @@ const key = (s:string) => s.toLowerCase().replace(/ё/g,'е').replace(/[^а-я]/
 
 type AgendaProps = Pick<Props,'room'|'today'> & {entries:ReturnType<typeof announcedSession>};
 
-function GroupAgenda({entries,today,room}:AgendaProps) {
-  const tabs = [
-    {label:'Зачёты', items:entries.filter(e=>!e.commission && !e.exam)},
-    {label:'Экзамены', items:entries.filter(e=>e.exam)},
-    {label:'Комиссии', items:entries.filter(e=>e.commission)},
-  ].filter(t=>t.items.length);
-  const [picked,setPicked] = useState('');
-  const next=entries.find(e=>e.date>=today) || entries.at(-1);
-  const active = tabs.find(t=>t.label===picked) || tabs.find(t=>next && t.items.includes(next)) || tabs[0];
-  if (!active) return null;
-  const dates = [...new Set(active.items.map(e=>e.date))];
+function AnnouncedDays({entries,today,room,label}:AgendaProps & {label?:string}) {
+  const dates = [...new Set(entries.map(e=>e.date))];
   const month = new Date(dates[0]+'T12:00:00Z').toLocaleDateString('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'});
-  return <section className="agenda" aria-label="Расписание сессии">
-    {tabs.length>1 && <div className="agenda-tabs" role="group" aria-label="Вид испытания">
-      {tabs.map(t=><button key={t.label} aria-pressed={t===active} onClick={()=>setPicked(t.label)}>{t.label}</button>)}
-    </div>}
-    <div className="agenda-head"><h2>{tabs.length===1 ? active.label+' · ' : ''}{cap(month)}</h2><small>По объявлению</small></div>
+  return <>
+    <div className="agenda-head"><h2>{label ? label+' · ' : ''}{cap(month)}</h2><small>По объявлению</small></div>
     <div className="agenda-list">{dates.map(date=><section className="agenda-day" key={date} aria-current={date===today?'date':undefined}>
       <h3><time dateTime={date} aria-label={longDate(date)}>
         <span>{new Date(date+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'short',timeZone:'UTC'})}</span>
         {Number(date.slice(-2))}
       </time></h3>
-      <ul>{active.items.filter(e=>e.date===date).map(e=><li key={e.time+e.subject}>
+      <ul>{entries.filter(e=>e.date===date).map(e=><li key={e.time+e.subject}>
         <div className="agenda-body">
           <span className="agenda-time">{announcedTime(e)}</span>
           <strong>{e.subject}</strong>
@@ -64,7 +53,7 @@ function GroupAgenda({entries,today,room}:AgendaProps) {
         {e.room && <div className="agenda-room">{room(e.room,date,e.time)}</div>}
       </li>)}</ul>
     </section>)}</div>
-  </section>;
+  </>;
 }
 
 export function SessionView({session, archive, lecturers = {}, subjects = [], group, today, academicYear, classesEnd, room, teacher}:Props) {
@@ -75,9 +64,9 @@ export function SessionView({session, archive, lecturers = {}, subjects = [], gr
   const past = [...(current || !session ? [] : [session]), ...archive].filter((s, i, all) => all.findIndex(o => o.title===s.title)===i)
     .sort((a, b) => Number(b.season===coming)-Number(a.season===coming) || b.year-a.year);
   const [shown, setShown] = useState('');
-  const view = past.find(s => s.title===shown) || current;
-  const compare = past.length > 0 && <div className="session-compare">
-    <span>Для сравнения:</span>{past.map(s => <button key={s.title} aria-pressed={s.title===shown} onClick={()=>setShown(s.title===shown ? '' : s.title)}>{short[s.season] || s.season} {years(s)}</button>)}
+  const archived = past.find(s => s.title===shown);
+  const compare = (active?:Session) => past.length > 0 && <div className="session-compare">
+    <span>Для сравнения:</span>{past.map(s => <button key={s.title} aria-pressed={s===active} onClick={()=>setShown(s.title===shown ? '' : s.title)}>{short[s.season] || s.season} {years(s)}</button>)}
   </div>;
 
   // Until the list for this session is out: last time's list for the same session, checked against this term's timetable.
@@ -97,43 +86,73 @@ export function SessionView({session, archive, lecturers = {}, subjects = [], gr
 
   if (group.startsWith("2")) return <section className="session"><h1 className="session-title">Сессия</h1><div className="session-empty"><p>Для второго курса расписание сессии пока не подключено.</p><a href="https://cs.msu.ru/studies/exams" target="_blank" rel="noreferrer">Расписание экзаменов на сайте ВМК ↗</a></div></section>;
 
-  if (!view) return <section className="session">
-    <h1 className="session-title">Сессия</h1>
-    <GroupAgenda key={group} entries={groupAgenda} today={today} room={room}/>
-    <ExamQuestions group={group} year={academicYear} season={coming}/>
-    {compare}
-    {!groupAgenda.length && <div className="session-empty">
-      <p>ВМК ещё не опубликовал официальное расписание зимней сессии.</p>
-      <p>Приложение проверяет сайт каждые 15 минут и покажет здесь все зачёты и экзамены твоей группы, как только они появятся.</p>
-      {classesEnd && <p className="session-muted">Занятия идут до {new Date(classesEnd+'T12:00:00Z').toLocaleDateString('ru-RU',{day:'numeric', month:'long', timeZone:'UTC'})}.</p>}
-    </div>}
-    {!groupAgenda.length && planned}
-  </section>;
+  const official=current ? itemsOf(current,group,lecturers) : [];
+  const history = (data:Session) => <div className="session-history">
+    <h2>{seasons[data.season]} {years(data)}</h2>
+    <p className="session-note">Архив сессии. Даты приведены для сравнения.</p>
+    {compare(data)}
+    <SessionDays items={itemsOf(data,group)} live={false} today={today} teacher={teacher} room={room}/>
+    <SessionInfo view={data} group={group} teacher={teacher}/>
+  </div>;
 
-  const live = view===current;
-  const items:Item[] = [
+  // Keep the same gestures when faculty data supersedes the group announcements.
+  const categories = [
+    {label:'Зачёты', items:groupAgenda.filter(e=>!e.commission && !e.exam), official:official.filter(e=>e.kind==='credit')},
+    {label:'Экзамены', items:groupAgenda.filter(e=>e.exam), official:official.filter(e=>e.kind==='exam')},
+    {label:'Комиссии', items:groupAgenda.filter(e=>e.commission), official:[]},
+  ].filter(t=>t.items.length || t.official.length);
+  const pages:SessionPage[] = categories.map(t=>({label:t.label,content:<>
+    {t.official.length>0 && <SessionDays items={t.official} live today={today} teacher={teacher} room={room}/>}
+    {t.items.length>0 && <AnnouncedDays entries={t.items} today={today} room={room}
+      label={categories.length===1 && !past.length ? t.label : undefined}/>}
+  </>}));
+  const archiveTab=pages.length===1 && !!past.length;
+  if(archiveTab)pages.push({label:'Архив',content:history(archived || past[0])});
+  const dates=categories.flatMap((t,i)=>[...t.items,...t.official].map(e=>({date:e.date,i}))).sort((a,b)=>a.date.localeCompare(b.date));
+  const initial=(dates.find(e=>e.date>=today) || dates.at(-1))?.i ?? 0;
+
+  if (!archiveTab && archived) return <section className="session">
+    <h1 className="session-title">Сессия</h1>
+    <button className="text-button" onClick={()=>setShown('')}>← К текущей сессии</button>
+    {history(archived)}
+  </section>;
+  return <section className="session">
+    <h1 className="session-title">{current ? seasons[current.season]+' '+years(current) : 'Сессия'}</h1>
+    <SessionPager key={group+pages.map(p=>p.label).join()} pages={pages} initial={initial}/>
+    <ExamQuestions group={group} year={academicYear} season={current?.season || coming}/>
+    {!archiveTab && compare()}
+    {current ? <>
+      {!pages.length && <p className="session-muted">В расписании сессии нет группы {group}. Проверь оригинальные файлы ниже.</p>}
+      <SessionInfo view={current} group={group} teacher={teacher}/>
+    </> : <>
+      {!groupAgenda.length && <div className="session-empty">
+        <p>ВМК ещё не опубликовал официальное расписание зимней сессии.</p>
+        <p>Приложение проверяет сайт каждые 15 минут и покажет здесь все зачёты и экзамены твоей группы, как только они появятся.</p>
+        {classesEnd && <p className="session-muted">Занятия идут до {new Date(classesEnd+'T12:00:00Z').toLocaleDateString('ru-RU',{day:'numeric', month:'long', timeZone:'UTC'})}.</p>}
+      </div>}
+      {!groupAgenda.length && planned}
+    </>}
+  </section>;
+}
+
+function itemsOf(view:Session,group:string,lecturers:Record<string,string>={}):Item[] {
+  return [
     // The winter exam list names no lecturer; for the current session the lecturer of this term's lectures stands in.
-    ...(view.exams[group] || []).map(e => { const who = e.lecturer || (view===current ? lecturers[key(e.subject)] || '' : '');
+    ...(view.exams[group] || []).map(e => { const who = e.lecturer || lecturers[key(e.subject)] || '';
       return {kind:'exam' as const, date:e.date, time:e.time, room:e.room, subject:e.subject, people:who ? [who] : []}; }),
     ...(view.credits[group] || []).map(c => ({kind:'credit' as const, date:c.date, time:c.time, room:c.room, subject:c.subject, people:c.teachers})),
   ].sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+}
+
+function SessionDays({items,live,today,room,teacher}:Pick<Props,'today'|'room'|'teacher'> & {items:Item[];live:boolean}) {
   const next = live ? items.find(i => i.date >= today) : undefined;
   const days = [...new Set(items.map(i => i.date))];
-  const list = view.lists[group] || [];
-  const listed = list.some(e => e.control?.some(c => c.startsWith('зачёт')));
-  const creditSubjects = listed ? [] : [...new Set((view.credits[group] || []).map(c => c.subject))];
-
-  return <section className={`session ${live ? '' : 'archived'}`}>
-    <h1 className="session-title">{seasons[view.season] || 'Сессия'} {years(view)}</h1>
-    {live && <GroupAgenda key={group} entries={groupAgenda} today={today} room={room}/>}
-    {live && <ExamQuestions group={group} year={academicYear} season={view.season}/>}
-    {!live && <p className="session-note">Прошлая сессия — чтобы представить, как пройдёт следующая: сколько зачётов, какие перерывы между экзаменами.{current ? '' : ' Расписание новой появится здесь само.'}</p>}
-    {compare}
+  return <div className={live ? undefined : "archived"}>
     {next && <div className="session-next">
       <b>{inDays(daysBetween(today, next.date))}</b>
       <span>{next.kind==='exam' ? 'Экзамен' : 'Зачёт'} · {next.subject}{next.time ? `, ${next.time}` : ''}</span>
     </div>}
-    {!items.length && !(live && groupAgenda.length) && <p className="session-muted">В расписании сессии нет группы {group}. Проверь оригинальные файлы ниже.</p>}
+    {!items.length && <p className="session-muted">В архиве нет расписания этой группы.</p>}
     {days.map(date => <section className="session-day" key={date}>
       <h2>{cap(longDate(date))}
         {live && date >= today && <span> · {inDays(daysBetween(today, date))}</span>}
@@ -155,6 +174,15 @@ export function SessionView({session, archive, lecturers = {}, subjects = [], gr
         {i.room && <span className="session-room">{room(i.room, date, i.time)}</span>}
       </article>)}
     </section>)}
+  </div>;
+}
+
+function SessionInfo({view,group,teacher}:Pick<Props,'group'|'teacher'> & {view:Session}) {
+  const list = view.lists[group] || [];
+  const listed = list.some(e => e.control?.some(c => c.startsWith('зачёт')));
+  const creditSubjects = listed ? [] : [...new Set((view.credits[group] || []).map(c => c.subject))];
+
+  return <div>
     {(list.length > 0 || creditSubjects.length > 0) && <section className="session-what">
       <h2>Что сдаём</h2>
       <ul>
@@ -167,5 +195,5 @@ export function SessionView({session, archive, lecturers = {}, subjects = [], gr
       </ul>
     </section>}
     {view.sources.length > 0 && <div className="source-links session-sources">{view.sources.map(s => <a key={s.url} href={s.url} target="_blank" rel="noreferrer">{s.label}<ArrowUpRight size={14}/></a>)}</div>}
-  </section>;
+  </div>;
 }

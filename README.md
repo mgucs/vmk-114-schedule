@@ -26,9 +26,10 @@ npm run build
 Браузерные тесты используют `playwright-core` и установленный Edge. Для Chrome задайте переменную окружения `BROWSER_CHANNEL=chrome`. Команда собирает приложение с `VITE_BASE=/vmk-114-schedule/` в отдельную папку `test-results/dist/` с фиксированными данными из `tests/fixtures/`. Рабочие файлы в `public/` и `dist/` не меняются.
 
 ```sh
-npm run test:browser                # все четыре набора
+npm run test:browser                # все пять наборов
 npm run test:browser -- browser     # синхронизация, карта, PDF, офлайн
 npm run test:browser -- appearance glass regressions
+npm run test:browser -- session     # свайпы, стекло, клавиатура и прокрутка
 ```
 
 ## Подключение курсов

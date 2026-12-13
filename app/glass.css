@@ -186,6 +186,8 @@ html[data-style=glass] { background:var(--background); }
    for the first moments). */
 [data-style=glass] .shell[data-pane=right] > :is(.pane,.campus-map) { animation:pane-from-right .28s var(--glide) backwards; }
 [data-style=glass] .shell[data-pane=left] > :is(.pane,.campus-map) { animation:pane-from-left .28s var(--glide) backwards; }
+/* A sliding pane must not widen the mobile viewport and move the fixed dock under a tap. */
+[data-style=glass] .shell:has(> .session-main) { overflow-x:clip; }
 @keyframes pane-from-right { from { transform:translate3d(24px,0,0); } }
 @keyframes pane-from-left { from { transform:translate3d(-24px,0,0); } }
 

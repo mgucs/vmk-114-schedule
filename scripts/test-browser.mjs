@@ -3,7 +3,7 @@ import {copyFile,readFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {prefix,root} from '../tests/browser-config.mjs';
 
-const suites = ['browser','appearance','glass','regressions'];
+const suites = ['browser','appearance','glass','regressions','session'];
 const selected = process.argv.slice(2);
 for (const name of selected) if (!suites.includes(name)) throw Error('Unknown browser suite: '+name);
 process.env.VITE_BASE = prefix;
