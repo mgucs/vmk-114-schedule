@@ -461,7 +461,7 @@ html[data-style=glass] { background:var(--background); }
 :root[data-style=glass] :is(.lesson,.week-day,.now-bar,.glance-line,.notices,.message,.empty,.term-facts div,.term-cal,.term-day,.session-empty,.session-what,.term-dates,.gap,.footer-links button,.changes-banner) {
   -webkit-backdrop-filter:none; backdrop-filter:none; }
 /* balanced и lite: ни одного размытия. */
-:root[data-style=glass]:not([data-glass=full]) * { -webkit-backdrop-filter:none!important; backdrop-filter:none!important; }
+:root[data-style=glass]:not([data-glass=full]):not([data-liquid-kit]) * { -webkit-backdrop-filter:none!important; backdrop-filter:none!important; }
 /* Без размытия навигация и окна — плотный тон того же цвета с бликами и кромкой. */
 :root[data-style=glass]:not([data-glass=full]) {
   --g-fill:color-mix(in srgb,color-mix(in srgb,var(--card) var(--g-fill-p),transparent),var(--card) 55%);

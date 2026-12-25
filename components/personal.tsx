@@ -19,10 +19,14 @@ export function LiquidSlider(){
   const save=(v:number)=>{peek(false);applyLiquid(v,true);};
   return <div className="liquid-slider">
     <div className="liquid-head"><strong>Фон</strong><span>{value<20?'светлый':value<45?'обычный':value<75?'приглушённый':'тёмный'}</span></div>
-    <input className={kit?"glass-range":undefined} type="range" min={0} max={100} step={1} value={value} aria-label="Фон: от светлого к тёмному"
+    {kit?<div className="background-control" onPointerDown={()=>peek(true)} onPointerCancel={()=>peek(false)}
+      onLostPointerCapture={()=>peek(false)} onPointerUp={e=>save(e.currentTarget.querySelector('input')!.valueAsNumber)}>
+      <kit.GlassSlider min={0} max={100} step={1} value={value} aria-label="Фон: от светлого к тёмному" onChange={change}
+        onKeyUp={e=>save(e.currentTarget.valueAsNumber)} onBlur={e=>save(e.currentTarget.valueAsNumber)}/>
+    </div>:<input type="range" min={0} max={100} step={1} value={value} aria-label="Фон: от светлого к тёмному"
       style={{'--v':`${value}%`} as React.CSSProperties}
       onPointerDown={()=>peek(true)} onPointerCancel={()=>peek(false)} onLostPointerCapture={()=>peek(false)}
-      onChange={e=>change(Number(e.target.value))} onPointerUp={e=>save(Number(e.currentTarget.value))} onKeyUp={e=>save(Number(e.currentTarget.value))} onBlur={e=>save(Number(e.currentTarget.value))}/>
+      onChange={e=>change(Number(e.target.value))} onPointerUp={e=>save(Number(e.currentTarget.value))} onKeyUp={e=>save(Number(e.currentTarget.value))} onBlur={e=>save(Number(e.currentTarget.value))}/> }
     <div className="liquid-ends"><span>Светлее</span><Action className="text-button" onClick={()=>{change(LIQUID_DEFAULT);save(LIQUID_DEFAULT);}}>Сбросить</Action><span>Темнее</span></div>
   </div>;
 }

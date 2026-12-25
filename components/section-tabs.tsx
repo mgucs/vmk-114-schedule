@@ -32,7 +32,7 @@ export function SectionTabs({value,onChange}:{value:Section;onChange:(value:Sect
     requestAnimationFrame(()=>setTimeout(()=>onChange(name)));
   }
   if(kit)return <kit.GlassTabs navigation aria-label="Разделы" value={value} onValueChange={onChange}
-    options={visible.map(([name,label,Icon])=>({value:name,label,icon:<Icon strokeWidth={1.8}/>}))}/>;
+    options={visible.map(([name,label])=>({value:name,label}))}/>;
   return <nav ref={nav} className="tabs dock" aria-label="Разделы"
     onKeyDown={e=>{const keys=['ArrowLeft','ArrowRight','Home','End'];if(!keys.includes(e.key))return;e.preventDefault();e.stopPropagation();const last=visible.length-1,n=e.key==='Home'?0:e.key==='End'?last:(index+(e.key==='ArrowRight'?1:last))%visible.length;pick(n);e.currentTarget.querySelectorAll('button')[n].focus();}}>
     <span className="dock-lens" ref={lens} style={{width:"calc((100% - 12px) / "+visible.length+")"}} aria-hidden="true"/>

@@ -45,7 +45,7 @@ export function SessionPager({pages,initial=0}:{pages:SessionPage[];initial?:num
 
   function start(e:PointerEvent<HTMLDivElement>) {
     if (!e.isPrimary || e.button!==0) return;
-    if(kit && (e.target as HTMLElement).closest('.glass-segmented'))return;
+    if(kit && (e.target as HTMLElement).closest('.session-controls'))return;
     const bar=(e.target as HTMLElement).closest('.session-switch');
     const {width,left}=(bar || windowRef.current!).getBoundingClientRect();
     if(bar){

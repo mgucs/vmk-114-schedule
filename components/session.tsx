@@ -60,7 +60,7 @@ function AgendaDays({entries,today,room,teacher,label,archived=false}:Pick<Props
             <h3><time dateTime={date} aria-label={longDate(date)}>
               <span>{weekday(date)}</span>{Number(date.slice(-2))}
             </time></h3>
-            <ul className={kit?"glass-card":undefined}>{entries.filter(e=>e.date===date).map((e,n)=><li key={e.time+e.subject+n}>
+            <ul className={kit?"lg-glass lg-card":undefined}>{entries.filter(e=>e.date===date).map((e,n)=><li key={e.time+e.subject+n}>
               <div className="agenda-when">
                 <span className="agenda-time">{e.time || 'Время уточняется'}</span>
                 {e.room && <div className="agenda-room"><MapPin size={13} aria-hidden="true"/>{room(e.room,date,e.time)}</div>}

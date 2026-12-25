@@ -1,181 +1,187 @@
-/* GlassKit tokens mapped to VMK palettes. Keep all geometry overrides local
-   to this lazy stylesheet, even after switching back from Liquid Glass. */
-:root[data-liquid][data-style=glass][data-scheme][data-liquid-kit] {
-  --gl-color-primary:var(--g-accent);
-  --lg2:.60;
-  --gl-color-primary-dark:var(--lecture);
-  --gl-color-primary-text:var(--g-accent);
-  --gl-color-on-primary:var(--background);
-  --gl-font-family:inherit;
-  --gl-btn-height-sm:34px;
-  --gl-btn-padding-x-sm:12px;
-  --gl-btn-radius-sm:var(--gl-radius-full);
-  --gl-tab-bar-label-size:11.5px;
-  --gl-tab-bar-active-weight:650;
-  --gl-tab-bar-active-color:var(--g-accent);
-  --gl-tab-bar-floating-padding:6px;
-  --gl-tab-bar-active-glow:none;
-  --gl-tab-bar-active-bg:var(--gl-surface-4);
-  --gl-tab-bar-color:var(--gl-color-text-muted);
-  --gl-color-control-text:var(--foreground);
-  --gl-blur:14px;
-  --gl-blur-light:6px;
-  --gl-ctx-control-backdrop:none;
-  --gl-tab-bar-ground:color-mix(in srgb,var(--background) 94%,transparent);
+/* Map The Atom's material to the existing campus palettes and layout.
+   Source components and optics: @zakisheriff/liquid-glass 4.2 (MIT). */
+:root[data-liquid][data-liquid-kit][data-style=glass][data-scheme] {
+  --lg2:.82;
+  --lg-accent:var(--g-accent);
+  --lg-fg:var(--foreground);
+  --lg-panel-blur:8px;
+  --lg-font:-apple-system,BlinkMacSystemFont,"Onest Variable",system-ui,sans-serif;
+  --panel-radius:26px;
+  --lg-rim-opacity:1;
+
+  &[data-scheme=dark] {
+    --lg-fill:color-mix(in srgb,var(--card) 46%,transparent);
+    --lg-panel-fill:color-mix(in srgb,var(--card) 58%,transparent);
+    --lg-tab-selection:var(--lg-segment-selection);
+    --lg-navigation-fill:var(--lg-fill);
+  }
+  &[data-scheme=light] {
+    --lg-panel-fill:rgb(255 255 255 / .54);
+    --lg-tab-selection:var(--lg-thumb);
+    --lg-segment-selection:var(--lg-thumb);
+  }
+  /* WebKit can draw the lens, but does not displace arbitrary backgrounds. */
+  @supports (-webkit-touch-callout:none) {
+    &[data-scheme=light] { --lg-panel-fill:rgb(255 255 255 / .72); }
+    &[data-scheme=dark] { --lg-panel-fill:color-mix(in srgb,var(--card) 72%,transparent); }
+  }
+  /* Reuse the earlier Liquid campus wash. */
+  &[data-scheme=dark] .glass-atmosphere {
+    background:linear-gradient(180deg,color-mix(in srgb,var(--background) 89%,transparent),var(--wp-wash) 32%,transparent 65%,color-mix(in srgb,var(--background) 82%,transparent));
+  }
 
   & .shell>.tabs.dock {
-    width:min(360px,calc(100% - 32px)); height:auto; padding:0;
+    width:min(340px,calc(100% - 44px)); height:auto; padding:0;
     background:none; box-shadow:none; overflow:visible; border:0;
     -webkit-backdrop-filter:none; backdrop-filter:none;
   }
-  & .glass-tab-bar.glass-tab-bar--floating { width:100%; }
-  & .glass-tab-bar--floating .glass-tab-bar__item {
-    flex:1 1 0; min-width:0; height:52px; justify-content:center;
-    padding-inline:0; line-height:1.15;
+  & .dock .lg-nav {
+    width:100%; --lg-glass-blur:17px; font-size:11px;
+    --lg-navigation-fill:color-mix(in srgb,var(--lg-fill) 65%,var(--card));
   }
-  & .glass-segmented {
-    --gl-radius-btn:var(--gl-radius-full);
-    --gl-radius-sm:var(--gl-radius-full);
-    --gl-segmented-item-padding:8px;
-    --gl-segmented-active-color:var(--foreground);
-    min-width:0;
-  }
-  & .glass-segmented__item { min-width:0; line-height:1.3; }
-  & .glass-segmented--sm .glass-segmented__item { padding:7px 10px; font-size:13px; }
-  & .glass-segmented--full { width:100%; }
+  & .dock .lg-track__item { padding-inline:0; }
+  & .lg-track--segmented { width:100%; min-width:0; --lg-item-w:0px; }
+  & .lg-track--segmented .lg-track__item { padding-inline:6px; }
+  & .lg-track--sm { width:auto; --lg-item-w:64px; }
+  & .lg-track--sm .lg-track__item { padding-inline:9px; }
   & .topbar { height:68px; }
-  /* Press highlight from Liquid-Glass src/styles/base.css (.lg-glass::after). */
-  & .topbar [data-lg-press] { position:relative; --lg-glow:var(--gl-surface-5); }
-  & .topbar [data-lg-press]::after {
-    content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
-    background:radial-gradient(ellipse 85% 85% at var(--lg-x,50%) var(--lg-y,50%),var(--lg-glow),transparent);
-    opacity:0; transition:opacity 360ms ease;
-  }
-  & .topbar [data-lg-press][data-pressed]::after { opacity:1; transition-duration:80ms; }
-  & .topbar .icon-button { color:var(--foreground); }
-  & .topbar .glass-btn { --gl-btn-height-sm:40px; }
-  & .topbar .brand { --gl-btn-height-sm:46px; gap:8px; padding:0 12px 0 5px; }
+  & .topbar .icon-button { --lg-h:42px; }
+  & .topbar .brand { --lg-h:46px; gap:8px; padding:0 12px 0 5px; }
   & .brand strong svg { width:14px; height:14px; }
   & .header-actions { gap:6px; }
-  & .date-navigation>.icon-button { width:28px; height:40px; display:none; }
+  & .date-navigation>.icon-button { --lg-h:28px; display:none; }
   @media (hover:hover) and (pointer:fine) {
     & .date-navigation>.icon-button { display:inline-flex; }
   }
   & .date-navigation { align-items:center; margin:0 -4px; }
-  & .glass-date-strip { overflow:visible; gap:5px; --gl-shadow-btn-primary:var(--gl-inset-strong); }
-  & .glass-date-strip__day {
-    min-width:0; flex:1 1 0; padding-inline:0; justify-content:center;
-    line-height:1.2; font-variant-numeric:tabular-nums;
+  & .day-button strong.lg-button {
+    margin-top:4px; font-size:18px; font-weight:600; padding:0; touch-action:auto;
+    background:var(--lg-fill)!important; text-shadow:none;
   }
-  & .glass-date-strip__day .pairs {display:flex; gap:2px; margin-top:4px;}
-  & .glass-date-strip__day .pairs b {width:3px; height:3px; border-radius:var(--gl-radius-pill); background:currentColor; opacity:.2;}
-  & .glass-date-strip__day .pairs b:not([class=""]) {opacity:1;}
-  & .glass-date-strip__day .pairs b.lecture {background:var(--gl-date-strip-ink,var(--lecture));}
-
-  & .dayhead { grid-template-columns:minmax(0,1fr) auto auto; gap:4px 6px; height:auto; min-height:66px; margin:12px 0; }
-  & .dayhead:has(.glass-segmented) h1 { grid-area:1/1; font-size:clamp(23px,6.6vw,31px); }
-  & .dayhead .glass-segmented { grid-area:1/2/2/-1; justify-self:end; }
-  & .dayhead .dayhead-back { grid-area:2/3; justify-self:end; --gl-btn-height-sm:28px; }
+  & .day-button[aria-pressed=true] strong.lg-button {
+    background:var(--lg-accent)!important; color:var(--background);
+  }
+  & .day-button .pairs { gap:2px; margin-top:6px; }
+  & .day-button .pairs b {width:3.5px; height:3.5px;}
+  & .dayhead { gap:4px 6px; height:auto; min-height:62px; margin:8px 0 10px; }
+  & .dayhead:has(.lg-track) h1 { grid-area:1/1; font-size:clamp(23px,7vw,31px); }
+  & .dayhead .lg-track { grid-area:1/2/2/-1; justify-self:end; }
+  & .dayhead .dayhead-back { grid-area:2/3; justify-self:end; --lg-h:28px; font-size:12px; }
   & .dayhead .dayhead-back:not([data-on]) { display:none; }
   & .dayhead p { grid-area:2/1/3/-1; margin:0; height:auto; white-space:normal; }
   & .dayhead:has(.dayhead-back[data-on]) p { grid-column:1/3; text-wrap:balance; }
 
-  /* Moving content has no backdrop passes. Use GlassKit's nested tint and
-     keep the existing photograph static while the native scroll snaps. */
-  & :is(.glass-card,.glass-btn,.glass-accordion__item,.glass-badge) {
+  & .lg-button { will-change:auto; }
+  & :is(.pager,.term-pager,.session-pager,.week-strip,.week-list,.changes-dialog) .lg-button { touch-action:auto; }
+  & .lg-button--filled { color:var(--background); }
+  & .lg-card { background-image:none; border:none; }
+  /* GlassCard draws its entire material on ::before. Clear the old edge-only mask. */
+  & .lg-glass::before { display:block; padding:0; -webkit-mask:none; mask:none; }
+  & .lg-track__lens.lg-glass { --lg-selection-lens-bevel:var(--g-lens-shadow); }
+  & .lg-track__lens.lg-glass::before { opacity:var(--lg-lift); }
+  & :is(.lg-card,.lg-button,.lg-track) { text-shadow:none; }
+  & .lg-button[data-slot=dialog-close] { width:var(--lg-h); right:10px; top:10px; }
+  & .lg-button:active { transform:none; }
+  & .lg-card .lg-button, & .week-rows .lg-button {
+    --lg-glass-shadow:var(--g-lens-shadow); --lg-h:28px;
     -webkit-backdrop-filter:none; backdrop-filter:none;
   }
-  & .glass-card { --gl-in-glass-shade:color-mix(in srgb,var(--background) 74%,transparent); }
-  & .glass-card--glow::before { display:block; pointer-events:none; }
-  & .list .lesson.glass-card { padding:12px 16px 14px; }
-  & .list .lesson.glass-card.current { padding-bottom:24px; border-color:var(--now); }
-  & .lesson-time { gap:6px; }
+  & .week-rows .absence-button { font-size:12px; }
+  & .lg-card .lg-button:not(.lg-button--filled) { --lg-glass-fill:var(--g-chip); }
+  & .agenda-room .lg-button { --lg-h:29px; }
+  & .lg-button:not([data-lg-press]) { touch-action:auto; }
+  & .day-button strong.lg-button:not([data-pressed]) { --lg-glass-shadow:var(--g-lip); }
+  & .slide[inert] .lg-glass, & .slide[inert] .lg-glass::before,
+  & [role=tabpanel][inert] .lg-glass { -webkit-backdrop-filter:none; backdrop-filter:none; }
+  & .lg-button[data-pressed] { z-index:4; }
+  & .lg-card.lesson { --panel-padding:12px 16px 14px; }
+  & .lg-card.lesson.current { --panel-padding:12px 16px 24px; }
+  & .lesson-time { gap:7px; }
   & .lesson-time .range { margin-right:4px; font-size:14px; }
-  & .lesson-time .glass-badge { font-size:11px; padding:4px 8px; }
+  & .lesson-time .tag { margin-left:0; font-size:11px; padding:4px 9px; border-radius:999px; }
   & .lesson h3 { margin-top:5px; line-height:1.22; }
-  & .lesson-actions, & .week-list { --gl-btn-height-sm:28px; --gl-btn-padding-x-sm:8px; }
-  & .lesson-actions .glass-btn { font-size:12px; gap:4px; }
-  & .lesson-actions .glass-btn svg { width:14px; height:14px; }
+  & .lesson .progress { position:absolute; }
+  & .lesson-actions .lg-button { --lg-h:28px; font-size:12px; gap:4px; }
+  & .lesson-actions .lg-button svg { width:14px; height:14px; }
   & .lesson-actions .homework-button:not(.has-task) { display:none; }
   & .lesson.current .lesson-actions .homework-button { display:flex; }
   & .homework-actions { flex-wrap:wrap; gap:8px; }
-  & .room.glass-btn { --gl-btn-height-sm:28px; font-size:13px; gap:4px; }
-  & .absence-button { width:var(--gl-btn-height-sm); }
-  & .glance-line.glass-card, & .now-bar.glass-card { padding:11px 15px; }
-  & .glance-line.glass-card { flex-wrap:wrap; gap:2px 6px; }
-  & .glance-line span { white-space:normal; flex-basis:100%; }
-  & .glass-accordion__trigger-icon svg { width:18px; height:18px; }
-  & .week-day.glass-card { padding:0 0 8px; }
-  /* Inactive snap slides have height zero. Glow cards clip their contents,
-     so the neighbouring month must keep its intrinsic height while travelling. */
-  & .term-cal.glass-card { flex-shrink:0; padding:10px 8px 12px; }
+  & .room.lg-button { --lg-h:28px; font-size:13px; gap:4px; }
+  & .lg-card.event-line { --panel-padding:12px 16px; }
+  /* GlassCard reserves ::before for optics. Keep VMK's event marker in the flex row. */
+  & .lg-card.event-line::before { width:auto; height:auto; box-shadow:none; background-color:transparent; }
+  & .lg-card.event-line::after {
+    content:''; order:-1; display:block; position:relative; inset:auto; z-index:1; flex-shrink:0;
+    width:8px; height:8px; border-radius:50%; background:var(--event); opacity:1;
+    box-shadow:0 0 0 4px color-mix(in srgb,var(--event) 22%,transparent);
+  }
+  & .event-line small { font-weight:500; }
+  & .lg-card:is(.glance-line,.now-bar) { padding:11px 16px; border-radius:var(--panel-radius); }
+  & .glance-line.lg-card, & .now-bar.lg-card { flex-wrap:wrap; gap:2px 6px; }
+  & .glance-line span, & .now-bar span { white-space:normal; flex-basis:100%; }
+  & .now-bar span { order:1; }
+  & .lg-card.now-bar { padding-bottom:17px; margin-bottom:9px; }
+  & .lg-card.now-bar i { position:absolute; }
+  & .week-day.lg-card { padding:0 0 8px; border-radius:var(--panel-radius); }
+  & .week-day .lg-card.event-line { --panel-padding:7px 12px; --panel-radius:18px; }
+  & .lg-card.lesson.past {opacity:1;}
+  & .lg-card.lesson.past h3 { color:var(--muted-foreground); }
+  & .lg-card.term-cal { flex-shrink:0; --panel-padding:10px 8px 12px; }
   & .term-top { gap:5px; height:auto; min-height:36px; }
   & .term-top h2 { min-width:0; white-space:normal; line-height:1.15; }
-  & .term-top .term-today { margin-right:0; --gl-btn-padding-x-sm:8px; }
-  & .term-top .glass-btn:not(.term-today) { width:34px; padding:0; }
+  & .term-top .term-today { margin-right:0; padding-inline:8px; }
+  & .term-top .lg-button:not(.term-today) { --lg-h:34px; }
   & .term-head-row { flex-wrap:wrap; }
-  & .term-day.glass-card { padding:12px 14px; }
-  & .term-facts .glass-card { padding:12px; overflow-wrap:anywhere; --gl-radius-card:18px; }
-  & .liquid-session>.glass-segmented { position:sticky; top:max(10px,env(safe-area-inset-top)); z-index:3; }
-  & .liquid-session[data-pinned]>.glass-segmented { --gl-segmented-bg:var(--card); }
-  & .agenda-day ul.glass-card { padding:0 14px; }
-  & .agenda-room .glass-btn { --gl-btn-padding-x-sm:8px; padding-left:25px; }
-  & .glass-accordion__content>div { min-height:0; }
-  & .glass-accordion__body { padding-inline:var(--gl-space-sm); }
-  & [data-slot=dialog-close] { --gl-btn-height-sm:34px; }
-  & .more-list.glass-list {
-    flex-shrink:0;
-    overflow:visible; margin:4px 0; padding-inline:var(--gl-space-sm);
-    -webkit-backdrop-filter:none; backdrop-filter:none;
-  }
-  & .more-list.glass-list>:is(button,a) { min-height:46px; }
-  & .search-examples .glass-btn { --gl-btn-padding-x-sm:10px; }
-  & .search-dialog .glass-segmented { --gl-segmented-item-padding:8px 0; }
-  & .glass-card.event-line { padding:11px 16px; }
-  & .week-day .glass-card.event-line { padding:7px 12px; }
-  & .lesson.past.glass-card { opacity:1; }
-  & .lesson.past h3 { color:var(--gl-color-text-muted); }
-  & .lesson-time>.glass-badge { margin-left:0; }
-  & .now-bar.glass-card { padding-bottom:16px; flex-wrap:wrap; gap:3px 8px; }
-  & .now-bar span { order:1; flex-basis:100%; white-space:normal; }
-  & .exam-question-subject { --gl-in-glass-shade:var(--c-fill); background:var(--c-fill); padding-bottom:14px; }
-  & .glass-accordion__body { color:var(--foreground); }
-  & .homework-editor { color:var(--foreground); }
-  & .homework-editor textarea { background:var(--gl-dialog-well,var(--gl-surface-3)); }
-  & .homework-actions .glass-checkbox { margin-right:auto; }
-  & .homework-actions .glass-checkbox+span { flex-basis:100%; height:0; }
-  & .homework-actions .glass-btn { --gl-btn-padding-x-sm:9px; }
-  & .homework-actions .small-primary { margin-left:auto; }
-  & .gap-label { background:var(--gl-tab-bar-ground); }
+  & .lg-card.term-day { --panel-padding:12px 14px; }
+  & .term-facts .lg-card { --panel-padding:12px; overflow-wrap:anywhere; --panel-radius:20px; }
+  & .session-controls { position:sticky; top:max(10px,env(safe-area-inset-top)); z-index:3; }
+  & .liquid-session[data-pinned] .session-controls { --lg-navigation-fill:var(--g-thick); }
+  & .agenda-day ul.lg-card { padding:0 14px; border-radius:var(--panel-radius); }
+  & .agenda-room .lg-button { padding:0 10px 0 25px; }
   & .agenda-gap { color:var(--foreground); }
   & .agenda-gap, & .agenda-head { text-shadow:var(--g-text-shadow); }
-  & .footer-links .glass-btn { font-size:13px; }
-  & .settings-sheet>.glass-segmented { width:auto; flex-shrink:0; }
-  & .liquid-slider input.glass-range[type=range] { height:32px; background:none; border:none; margin:4px 0; }
-  & .liquid-slider input.glass-range[type=range]::-webkit-slider-thumb { margin-top:-9px; }
+  & [data-slot=dialog-close] { position:absolute; --lg-h:34px; padding:0; }
+  & .more-list>:is(button,a) { min-height:46px; }
+  & .search-examples .lg-button { padding-inline:10px; }
+  & .search-dialog .lg-track__item { padding-inline:0; }
+  & .homework-editor { color:var(--foreground); }
+  & .homework-editor textarea { background:var(--g-chip); }
+  & .homework-actions .stats-toggle { margin-right:auto; }
+  & .homework-actions .stats-toggle+span { flex-basis:100%; height:0; }
+  & .homework-actions .lg-button { padding-inline:9px; }
+  & .homework-actions .small-primary { margin-left:auto; }
+  & .footer-links .lg-button { font-size:13px; }
+  /* WebKit omits zero-height end spacers from the scrollable range.
+     The last choice (Liquid Glass) must stay centred when the sheet opens. */
+  & .settings-sheet .dial { position:relative; }
+  & .settings-sheet .dial::before, & .settings-sheet .dial::after { min-width:50%; height:1px; }
+  & .settings-sheet>.lg-track { width:auto; flex-shrink:0; }
+  &[data-peek=slider] .background-control { visibility:visible; }
+  &[data-peek=slider] .settings-sheet { -webkit-backdrop-filter:none!important; backdrop-filter:none!important; }
+  & .liquid-slider .lg-slider__input { height:100%; margin:0; }
 
   @media (max-width:399px) {
     & .term-top:has(.term-today) { margin-left:3px; }
     & .term-top:has(.term-today) h2 { font-size:17px; }
     & .term-top:has(.term-today) h2 span { display:block; font-size:13px; }
     & .term-facts { grid-auto-flow:row; grid-template-columns:1fr; gap:6px; }
-    & .term-facts .glass-card { padding:10px 12px; flex-direction:row; gap:8px; align-items:baseline; }
-    & .term-facts b { flex-shrink:0; font-size:14px; }
+    & .term-facts .lg-card { --panel-padding:10px 12px; flex-direction:row; gap:8px; align-items:baseline; }
+    & .term-facts b { flex-shrink:0; }
     & .term-facts span { overflow-wrap:anywhere; }
   }
   @media (max-width:365px) {
     & .header-actions {gap:4px;}
-    & .topbar .icon-button {width:36px; --gl-btn-height-sm:36px;}
-    & .dayhead:has(.glass-segmented) h1 { font-size:21px; }
+    & .topbar .icon-button {--lg-h:36px;}
+    & .dayhead:has(.lg-track) h1 { font-size:21px; }
     & .topbar .brand {gap:5px; padding-right:8px;}
-    & .glass-segmented--sm .glass-segmented__item {padding-inline:7px;}
-    & .glass-segmented--full .glass-segmented__item {font-size:12px; padding-inline:0;}
-    & .glass-date-strip { gap:3px; }
-    & .glass-date-strip__day .pairs { gap:1px; }
-    & .list .lesson.glass-card { padding-inline:12px; }
+    & .lg-track--sm {--lg-item-w:58px;}
+    & .lg-track--sm .lg-track__item {padding-inline:6px;}
+    & .lg-track--segmented {font-size:12px;}
+    & .day-button .pairs { gap:1px; }
+    & .day-button strong.lg-button { --lg-h:34px; }
   }
   @media (min-width:640px) {
-    & .list .lesson.glass-card { padding:16px 22px 18px; }
-    & .list .lesson.glass-card.current { padding-bottom:26px; }
+    & .lg-card.lesson { --panel-padding:16px 22px 18px; }
+    & .lg-card.lesson.current { --panel-padding:16px 22px 26px; }
   }
 }
