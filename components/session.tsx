@@ -60,7 +60,7 @@ function AgendaDays({entries,today,room,teacher,label,archived=false}:Pick<Props
             <h3><time dateTime={date} aria-label={longDate(date)}>
               <span>{weekday(date)}</span>{Number(date.slice(-2))}
             </time></h3>
-            <ul data-glass-host={kit?"":undefined}>{kit && <kit.GlassLayer pull={false} swell={false} blur={1.4} tint={.66} optics={{...kit.CARD_OPTICS,dark:kit.DARK}}/>}{entries.filter(e=>e.date===date).map((e,n)=><li key={e.time+e.subject+n}>
+            <ul className={kit?"glass-card":undefined}>{entries.filter(e=>e.date===date).map((e,n)=><li key={e.time+e.subject+n}>
               <div className="agenda-when">
                 <span className="agenda-time">{e.time || 'Время уточняется'}</span>
                 {e.room && <div className="agenda-room"><MapPin size={13} aria-hidden="true"/>{room(e.room,date,e.time)}</div>}
@@ -91,7 +91,7 @@ function SessionHeader({year,season,questions=false}:{year:number; season:string
     <div><h1 className="session-title">Сессия</h1>
       <p><SeasonIcon size={15} aria-hidden="true"/>{cap(short[season] || season)} {year}/{String(year+1).slice(-2)}</p>
     </div>
-    {questions && (kit?<kit.GlassButton size="sm" icon={<BookOpen size={16}/>} onClick={showQuestions}>Билеты</kit.GlassButton>:<button className="session-books" onClick={showQuestions}><BookOpen size={16}/>Билеты<ArrowDown size={14}/></button>)}
+    {questions && (kit?<kit.GlassButton className="session-books" onClick={showQuestions}><BookOpen size={16}/>Билеты</kit.GlassButton>:<button className="session-books" onClick={showQuestions}><BookOpen size={16}/>Билеты<ArrowDown size={14}/></button>)}
   </header>;
 }
 

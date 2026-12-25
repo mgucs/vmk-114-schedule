@@ -1,4 +1,4 @@
-import {createContext,useContext,useEffect,useState,type ReactNode,type ComponentProps} from 'react';
+import {createContext,useContext,useEffect,useInsertionEffect,useState,type ReactNode,type ComponentProps} from 'react';
 
 type Kit=typeof import('./liquid-glass/kit');
 const Selected=createContext(false);
@@ -9,6 +9,14 @@ export const useLiquid=()=>useContext(Context);
 export function LiquidProvider({children}:{children:ReactNode}){
   const [selected,setSelected]=useState(()=>document.documentElement.hasAttribute('data-liquid'));
   const [kit,setKit]=useState<Kit|null>(null);
+  // Async CSS stays in the document once loaded. Enable it before Droplet
+  // measures, and only while its React controls are actually mounted.
+  useInsertionEffect(()=>{
+    if(!kit)return;
+    const root=document.documentElement;
+    root.setAttribute('data-liquid-kit','');
+    return ()=>root.removeAttribute('data-liquid-kit');
+  },[kit]);
   useEffect(()=>{
     const root=document.documentElement;
     const plain=matchMedia('(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active)');
@@ -28,11 +36,7 @@ export function LiquidProvider({children}:{children:ReactNode}){
   return <Selected.Provider value={selected}><Context.Provider value={kit}>{children}</Context.Provider></Selected.Provider>;
 }
 
-// Keep native refs, events and layout for compact actions, using the same layer as GlassButton.
-export function Action({children,...props}:ComponentProps<'button'>){
+export function Action(props:ComponentProps<'button'>){
   const kit=useLiquid();
-  if(kit && (!props.className || /^(brand|text-button|changes-button|dayhead-back|small-primary|term-open|share-group|save-task)$/.test(props.className)))return <kit.GlassButton tint={.28} asChild size="sm"><button {...props}>{children}</button></kit.GlassButton>;
-  return <button {...props} data-glass-host={kit?'':undefined}>
-    {kit && <kit.GlassLayer tint={.28}/>}{children}
-  </button>;
+  return kit ? <kit.GlassButton {...props}/> : <button {...props}/>;
 }

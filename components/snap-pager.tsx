@@ -1,4 +1,3 @@
-import {useLiquid} from './liquid';
 import {memo,useLayoutEffect,useRef,useState,type ReactNode,type RefObject} from 'react';
 
 // A row of pages in the browser's own horizontal scroller with snap points: the days of the year, or its weeks.
@@ -18,24 +17,7 @@ const Slide = memo(function Slide({active, children}:{active:boolean; children:R
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // `keep`: a page drawn ahead all the time (today's), so «Сегодня» jumps to a page that is already there.
-export function SnapPager(props:Parameters<typeof NativePager>[0]){
-  const kit=useLiquid();
-  if(!kit)return <NativePager {...props}/>;
-  const {count,index,label,className,near=1,onSettle,render}=props;
-  return <div className={className+' kit-pager'}>
-    <kit.GlassCarousel aria-label={label} page={index+1} onPageChange={n=>onSettle(n-1)} slideSize="100cqw">
-      <kit.GlassCarouselSlides contentClassName="items-start">
-        {Array.from({length:count},(_,i)=><kit.GlassCarouselItem key={i}>
-          <div inert={i!==index} className={i===index?'slide current':'slide liquid-neighbor'}>
-            {Math.abs(index-i)<=near && render(i)}
-          </div>
-        </kit.GlassCarouselItem>)}
-      </kit.GlassCarouselSlides>
-    </kit.GlassCarousel>
-  </div>;
-}
-
-function NativePager({count, index, render, onSettle, onPeek, handle, className, near = 1, keep, label}:{count:number; index:number;
+export function SnapPager({count, index, render, onSettle, onPeek, handle, className, near = 1, keep, label}:{count:number; index:number;
   render:(i:number)=>ReactNode; onSettle:(i:number)=>void; onPeek?:(i:number)=>void; handle?:RefObject<PagerHandle|null>;
   className:string; near?:number; keep?:number; label?:string}) {
   const scroller = useRef<HTMLDivElement>(null);

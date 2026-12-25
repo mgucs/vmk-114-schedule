@@ -130,11 +130,12 @@ function MsuDecor() {
 // the marked day leaves and the one it enters (all the weeks drawn ahead redrew on every day passing under the finger).
 const StripWeek = memo(function StripWeek({start, data, today, pressed, onPick}:{start:string; data:Schedule; today:string; pressed:string; onPick:(date:string)=>void}) {
   const kit=useLiquid();
-  return <div className="days">{Array.from({length:7},(_,k)=>{
+  return <div className={kit?"glass-date-strip":"days"}>{Array.from({length:7},(_,k)=>{
     const date=addDays(start,k), list=lessonsOn(data,date) as Lesson[], taken:string[]=Array(6).fill('');
     for (const l of list) for (const p of pairsOf(l)) taken[p] ||= l.type;
-    return <button key={k} data-date={date} className={`day-button ${date===today?'today':''} ${date<today?'past':''} ${list.length?'':'off'}`} aria-pressed={date===pressed} onClick={()=>onPick(date)} aria-label={`${dayNames[k]}, ${formatDate(date)}, ${lessonCount(list.length).toLowerCase()}`}>
-      <span>{shortDays[k]}</span><strong data-glass-host={kit && date!==pressed?'':undefined}>{kit && date!==pressed && <kit.GlassLayer tint={.24}/>}{Number(date.slice(-2))}</strong><em>{dayNames[k]}</em>
+    return <button key={k} data-date={date} className={kit?"glass-date-strip__day"+(date===today && date!==pressed?" glass-date-strip__day--today":""):`day-button ${date===today?'today':''} ${date<today?'past':''} ${list.length?'':'off'}`} aria-pressed={date===pressed} onClick={()=>onPick(date)} aria-label={`${dayNames[k]}, ${formatDate(date)}, ${lessonCount(list.length).toLowerCase()}`}>
+      {kit?<><span className="glass-date-strip__wd">{shortDays[k]}</span><strong className="glass-date-strip__num">{Number(date.slice(-2))}</strong></>
+        :<><span>{shortDays[k]}</span><strong>{Number(date.slice(-2))}</strong><em>{dayNames[k]}</em></>}
       <i className="pairs" aria-hidden="true">{taken.map((t,j)=><b key={j} className={t}/>)}</i>
     </button>;})}</div>;
 });
@@ -167,7 +168,7 @@ function LessonCard({lesson,date,today,clock,change,next,hw,absence,preferredTea
 
     <div className="lesson-time">
       <span className="range">{lesson.start}{!lesson.endUnknown && <span><i> – </i>{lesson.end}</span>}</span>
-      {typeNames[lesson.type] && <span className={`tag ${lesson.type}`}>{typeNames[lesson.type]}</span>}
+      {typeNames[lesson.type] && <span className={kit?'glass-badge'+(lesson.type==='lecture'?' glass-badge--primary':''):`tag ${lesson.type}`}>{typeNames[lesson.type]}</span>}
       {label && <span className={`live ${now?'on':'next'}`}>{label}</span>}
       <div className="lesson-actions"><HomeworkButton task={hw.task} onClick={hw.open}/>{absence}</div>
     </div>
@@ -272,10 +273,10 @@ export default function Home() {
   // «Мой день сейчас» lives on the page of today (and of the nearest teaching day): it moves with that page instead of
   // appearing and disappearing above the pager, which pushed everything below it up and down on every turn.
   const glance = dayGlance(data,today,clock,subgroups.selected);
-  const glanceLine = glance && (glance.kind==='before' || glance.kind==='break') ? <section className={`glance-line ${glance.kind}`} aria-label="Мой день сейчас">
+  const glanceLine = glance && (glance.kind==='before' || glance.kind==='break') ? <section className={`${kit?"glass-card ":""}glance-line ${glance.kind}`} aria-label="Мой день сейчас">
     <b>{glance.left!=null && (glance.left<60 ? `${glance.left} мин` : `${Math.floor(glance.left/60)}:${String(glance.left%60).padStart(2,'0')}`)}</b>
     <strong>{glance.kind==='before' ? 'до первой пары' : 'до следующей пары'}</strong>
-    <span>{`· ${glance.detail.split(' · ')[0]}`}</span>
+    <span>{kit?glance.detail.split(' · ')[0]:`· ${glance.detail.split(' · ')[0]}`}</span>
   </section> : null;
   function dismissNotices(){const next=[...readNotices,...freshNotices].slice(-30);setReadNotices(next);writeStorage(storageKeys.notices,JSON.stringify(next));}
   async function shareGroup(){
@@ -373,7 +374,7 @@ export default function Home() {
   const pageDate = (id:string) => id.slice(id.indexOf(':')+1);
   // Drawn pages are reused while nothing they show has changed: turning a day used to redraw the current day and
   // both neighbours (twice, with the deferred neighbours), which froze the day lens for a moment on every turn.
-  const baseDeps = [data.hash, groupName, JSON.stringify(faculty.term), today, focus, JSON.stringify(subgroups.selected), JSON.stringify(homework.tasks), JSON.stringify([...absences.marked]), JSON.stringify(groupAgenda),
+  const baseDeps = [!!kit, data.hash, groupName, JSON.stringify(faculty.term), today, focus, JSON.stringify(subgroups.selected), JSON.stringify(homework.tasks), JSON.stringify([...absences.marked]), JSON.stringify(groupAgenda),
     homework.editing, homework.error, JSON.stringify(recent), faculty.notices.join('|'), checks.map(w=>w.id+w.text).join()].join('§');
   const liveDeps = `${baseDeps}§${clock}§${nextId}§${JSON.stringify(glance)}`;
   const pageCache = useRef(new Map<string,{deps:string; node:React.ReactNode}>());
@@ -394,8 +395,8 @@ export default function Home() {
   }
   function eventLines(date:string) {
     return [
-      ...eventsOn(groupName,date).map(e=><p key={e.title} className={`event-line ${e.kind}`}>{e.title}</p>),
-      ...groupAgenda.filter(e=>e.date===date).map(e=><p key={e.time} className={`event-line ${e.retake || e.commission ? 'colloquium' : 'credit'}`}>
+      ...eventsOn(groupName,date).map(e=><p key={e.title} className={`${kit?"glass-card ":""}event-line ${e.kind}`}>{e.title}</p>),
+      ...groupAgenda.filter(e=>e.date===date).map(e=><p key={e.time} className={`${kit?"glass-card ":""}event-line ${e.retake || e.commission ? 'colloquium' : 'credit'}`}>
         <span>{announcedTime(e)} · {announcedType(e)} · {e.subject}{e.note && ` (${e.note})`}<small>{[announcedRoom(e), e.teacher, 'По объявлению'].filter(Boolean).join(' · ')}</small></span>
       </p>),
     ];
@@ -433,7 +434,7 @@ export default function Home() {
     const open=()=>{setView('day');go(date);scrollTo({top:0});};
     const rooms=(l:Lesson)=>roomFor(l,subgroups.selected) || [...new Set((teacherRows(l.detail) as {room:string}[]).map(r=>r.room).filter(Boolean))].join(', ');
     const off=!list.length && (kind.kind==='holiday' ? kind.name : 'Без пар');
-    return <section key={date} className={`week-day ${date===today?'today':''} ${date<today?'past':''} ${off?'off':''}`} aria-label={formatDate(date)} onClick={open}>
+    return <section key={date} className={`${kit?"glass-card ":""}week-day ${date===today?'today':''} ${date<today?'past':''} ${off?'off':''}`} aria-label={formatDate(date)} onClick={open}>
       <button className="week-head" onClick={e=>{e.stopPropagation();open();}} aria-label={`${dayNames[weekday(date)]}, ${formatDate(date)}: открыть день`}>
         <b>{date===today ? 'Сегодня' : dayNames[weekday(date)]}</b><span>{formatDate(date,{day:'numeric',month:'short'})}</span>
         <small>{off || `${lessonCount(list.length)} · ${first}–${last}`}</small>
@@ -460,7 +461,7 @@ export default function Home() {
       </div>
     </header>
 
-    {ongoing && <div className="now-bar" role="status" aria-label={`Идёт пара, до конца ${duration(ongoingLeft)}`}>
+    {ongoing && <div className={kit?"now-bar glass-card":"now-bar"} role="status" aria-label={`Идёт пара, до конца ${duration(ongoingLeft)}`}>
       <b>ещё {duration(ongoingLeft)}</b><span>{cleanTitle(ongoing)}{roomFor(ongoing,subgroups.selected) ? ` · ${roomFor(ongoing,subgroups.selected)}` : ''}</span><small>до {ongoing.end}</small>
       <i style={{'--p':((minutes(clock)-minutes(ongoing.start))/(minutes(ongoing.end)-minutes(ongoing.start))).toFixed(3)} as CSSProperties}/>
     </div>}
@@ -594,15 +595,15 @@ export default function Home() {
     <Dialog open={moreOpen} onOpenChange={setMoreOpen}><DialogContent className="changes-dialog more-sheet">
       <DialogTitle>Ещё</DialogTitle>
       <DialogDescription className="sr-only">Пропуски, изменения, подгруппы, учебная часть, PDF и статус расписания</DialogDescription>
-      <div className="more-list" onClick={e=>{if((e.target as Element).closest('button,a'))setMoreOpen(false);}}>
-        <Action type="button" aria-label="Пропуски" onClick={()=>setAbsencesOpen(true)}>Пропуски</Action>
-        {history.length>0 && <Action className={Date.now()-Date.parse(history[0].detectedAt)<RECENT?'fresh-changes':''} onClick={()=>setChangesOpen(true)}>Изменения расписания</Action>}
-        <Action onClick={()=>setStatsOpen(true)}>Сколько пар · {weekCount} в неделю</Action>
+      <div className={kit?"more-list glass-list":"more-list"} onClick={e=>{if((e.target as Element).closest('button,a'))setMoreOpen(false);}}>
+        <button type="button" aria-label="Пропуски" onClick={()=>setAbsencesOpen(true)}>Пропуски</button>
+        {history.length>0 && <button className={Date.now()-Date.parse(history[0].detectedAt)<RECENT?'fresh-changes':''} onClick={()=>setChangesOpen(true)}>Изменения расписания</button>}
+        <button onClick={()=>setStatsOpen(true)}>Сколько пар · {weekCount} в неделю</button>
         {subgroups.button}
         {homework.listButton}
         {calendar.button}
-        {pdfUrl && <Action onClick={()=>setPdfOpen(true)}>PDF расписания</Action>}
-        {faculty.contacts && <Action onClick={()=>setContactsOpen(true)}>Учебная часть</Action>}
+        {pdfUrl && <button onClick={()=>setPdfOpen(true)}>PDF расписания</button>}
+        {faculty.contacts && <button onClick={()=>setContactsOpen(true)}>Учебная часть</button>}
         {appIcon.button}
         <a href="https://cs.msu.ru/studies/schedule" target="_blank" rel="noreferrer">Расписание на сайте ВМК<ArrowUpRight size={15}/></a>
       </div>

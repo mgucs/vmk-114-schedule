@@ -1,7 +1,4 @@
-const config = {
-  plugins: {
-    "@tailwindcss/postcss": {},
-  },
-};
+import tailwind from '@tailwindcss/postcss';
+import liquid from './scripts/liquid-css.mjs';
 
-export default config;
+export default {plugins: [liquid, tailwind()]};

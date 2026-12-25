@@ -674,31 +674,3 @@ html[data-style=glass] { background:var(--background); }
 [data-style=glass] :is(.day-button span,.day-button strong) { transition:none; }
 /* Фото — свой слой видеокарты: перерисовка страницы (новый день, новый месяц) не трогает снимок. */
 [data-style=glass] .wallpaper { will-change:transform; }
-
-/* Adapt the kit's slide width and content insets to the schedule. */
-.kit-pager:is(.pager,.term-pager,.week-strip) {display:block;min-width:0;overflow:visible;}
-.kit-pager.pager .slide {padding-inline:12px;}
-.kit-pager.term-pager .slide {padding-inline:var(--gutter,16px);}
-.liquid-neighbor {height:0;overflow:visible;}
-[data-liquid] .term-head-row,[data-liquid] .dayhead {flex-wrap:wrap;}
-[data-liquid] .dayhead [role=radiogroup] {grid-column:3;grid-row:1;}
-[data-liquid] .dayhead:has([role=radiogroup]) h1 {grid-column:1/3;font-size:clamp(22px,6.6vw,31px);}
-[data-liquid] .dayhead [role=radio] {padding-inline:10px;}
-[data-liquid] .dayhead:has([role=radiogroup]) .dayhead-back {grid-area:2/3;justify-self:end;color:var(--foreground);}
-[data-liquid] .dayhead:has(.dayhead-back[data-on]):has([role=radiogroup]) {height:auto;min-height:70px;}
-[data-liquid] .dayhead:has(.dayhead-back[data-on]):has([role=radiogroup]) p {grid-column:1/4;padding-right:116px;height:auto;white-space:normal;}
-:root[data-liquid][data-scheme=dark] :is(button,strong,ul,nav)[data-glass-host] {--glass-tint:#526f8e;}
-:root[data-liquid][data-scheme=dark] .dock[data-glass-host] {--glass-tint:#304961;}
-:root[data-liquid][data-scheme=dark] .glass-atmosphere {
-  background:linear-gradient(180deg,color-mix(in srgb,var(--background) 85%,transparent),var(--wp-wash) 32%,transparent 65%,color-mix(in srgb,var(--background) 70%,transparent));
-}
-[data-liquid] button[data-glass-tone=dark]:not(:disabled) {color:var(--foreground);}
-[data-liquid] .term-top {gap:6px;}
-[data-liquid] .term-top h2 {min-width:0;}
-@media(max-width:365px) {
-  [data-liquid] .dayhead h1 {font-size:23px;}
-  [data-liquid] .dayhead [role=radio] {padding-inline:7px;}
-  [data-liquid] .dayhead:has(.dayhead-back[data-on]) p {height:auto;white-space:normal;}
-}
-[data-liquid] .dock [aria-checked=true] {color:var(--foreground);}
-[data-liquid] .dock [aria-checked=true] svg {color:var(--g-accent);}

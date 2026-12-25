@@ -45,6 +45,7 @@ export function SessionPager({pages,initial=0}:{pages:SessionPage[];initial?:num
 
   function start(e:PointerEvent<HTMLDivElement>) {
     if (!e.isPrimary || e.button!==0) return;
+    if(kit && (e.target as HTMLElement).closest('.glass-segmented'))return;
     const bar=(e.target as HTMLElement).closest('.session-switch');
     const {width,left}=(bar || windowRef.current!).getBoundingClientRect();
     if(bar){
@@ -95,21 +96,12 @@ export function SessionPager({pages,initial=0}:{pages:SessionPage[];initial?:num
   }
 
   if(!pages.length)return null;
-  if(kit && last>0)return <div className="agenda liquid-session">
-    <kit.GlassTabs size="lg" className="w-full" aria-label="Расписание сессии" value={String(index)}
-      options={pages.map(({label},i)=>({label,value:String(i)}))} onValueChange={v=>setIndex(Number(v))}/>
-    <kit.GlassCarousel aria-label="Страницы сессии" page={index+1} onPageChange={n=>setIndex(n-1)} slideSize="100cqw">
-      <kit.GlassCarouselSlides contentClassName="items-start">
-        {pages.map(({label,content},i)=><kit.GlassCarouselItem key={label} aria-label={label}>
-          <div inert={i!==index} className={i===index?'':'liquid-neighbor'}>{content}</div>
-        </kit.GlassCarouselItem>)}
-      </kit.GlassCarouselSlides>
-    </kit.GlassCarousel>
-  </div>;
   if(!last)return <div className="agenda">{pages[0].content}</div>;
-  return <div className="agenda session-pager" style={{'--count':pages.length,'--selected':index} as CSSProperties}
+  return <div className={kit?'agenda session-pager liquid-session':'agenda session-pager'} style={{'--count':pages.length,'--selected':index} as CSSProperties}
     onPointerDown={start} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={e=>{if(e.target===e.currentTarget)finish(e);}}>
-    <div className="session-switch" role="tablist" aria-label="Расписание сессии">
+    {kit ? <kit.GlassTabs size="lg" aria-label="Расписание сессии" value={String(index)} panelId={id}
+      options={pages.map(({label},i)=>({label,value:String(i)}))} onValueChange={v=>setIndex(Number(v))}/>
+      : <div className="session-switch" role="tablist" aria-label="Расписание сессии">
       {pages.map(({label},i)=><button type="button" key={label} role="tab" id={id+'-tab-'+i}
         aria-controls={id+'-panel-'+i} aria-selected={index===i} tabIndex={index===i?0:-1}
         onClick={()=>setIndex(i)}
@@ -122,7 +114,7 @@ export function SessionPager({pages,initial=0}:{pages:SessionPage[];initial?:num
       <div className="session-lens" aria-hidden="true">
         <div className="session-glass"/>
       </div>
-    </div>
+    </div>}
     <div ref={windowRef} className="session-window">
       <div className="session-track">
         {pages.map(({label,content},i)=><div key={label} id={id+'-panel-'+i} role="tabpanel"
