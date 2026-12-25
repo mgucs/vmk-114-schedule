@@ -9,7 +9,7 @@ export const useLiquid=()=>useContext(Context);
 export function LiquidProvider({children}:{children:ReactNode}){
   const [selected,setSelected]=useState(()=>document.documentElement.hasAttribute('data-liquid'));
   const [kit,setKit]=useState<Kit|null>(null);
-  // Async CSS stays in the document once loaded. Enable it before Droplet
+  // Async CSS stays in the document once loaded. Enable it before glassy-liquid
   // measures, and only while its React controls are actually mounted.
   useInsertionEffect(()=>{
     if(!kit)return;
@@ -37,6 +37,5 @@ export function LiquidProvider({children}:{children:ReactNode}){
 }
 
 export function Action(props:ComponentProps<'button'>){
-  const kit=useLiquid();
-  return kit ? <kit.GlassButton {...props}/> : <button {...props}/>;
+  return <button {...props}/>;
 }

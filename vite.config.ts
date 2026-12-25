@@ -37,10 +37,27 @@ function appDate() {
   } catch { return ''; }
 }
 
+// In glassy-liquid 0.1.0 a short flick selects whichever tab the spring has
+// reached by pointerup. Use the same spring's target, including the grip offset.
+// Keep the library's drag, rubber-banding, cancellation and release animation.
+function liquidSelector():Plugin {
+  return {
+    name:'vmk-liquid-selector',
+    enforce:'pre',
+    transform(code,id){
+      if(!id.endsWith('/glassy-liquid/dist/components/selector.js'))return null;
+      const from='moved ? this.indexAt(this.x.value)';
+      if(!code.includes(from))return null;
+      return {code:code.replace(from,'moved ? this.indexAt(this.x.target)'),map:null};
+    },
+  };
+}
+
 export default defineConfig({
+  optimizeDeps:{exclude:['glassy-liquid']},
   base: process.env.VITE_BASE || '/',
   define: {__APP_DATE__: JSON.stringify(appDate())},
-  plugins: [stableSeed(), {name:'vmk-storage', transformIndexHtml:inlineStorageKeys}, react()],
+  plugins: [stableSeed(), liquidSelector(), {name:'vmk-storage', transformIndexHtml:inlineStorageKeys}, react()],
   resolve: {alias: {'@': path.resolve(__dirname)}},
   build: {outDir: 'dist', manifest:true},
 });

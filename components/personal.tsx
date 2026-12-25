@@ -19,10 +19,9 @@ export function LiquidSlider(){
   const save=(v:number)=>{peek(false);applyLiquid(v,true);};
   return <div className="liquid-slider">
     <div className="liquid-head"><strong>Фон</strong><span>{value<20?'светлый':value<45?'обычный':value<75?'приглушённый':'тёмный'}</span></div>
-    {kit?<div className="background-control" onPointerDown={()=>peek(true)} onPointerCancel={()=>peek(false)}
-      onLostPointerCapture={()=>peek(false)} onPointerUp={e=>save(e.currentTarget.querySelector('input')!.valueAsNumber)}>
-      <kit.GlassSlider min={0} max={100} step={1} value={value} aria-label="Фон: от светлого к тёмному" onChange={change}
-        onKeyUp={e=>save(e.currentTarget.valueAsNumber)} onBlur={e=>save(e.currentTarget.valueAsNumber)}/>
+    {kit?<div className="background-control" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);peek(true);}} onPointerUp={()=>peek(false)} onPointerCancel={()=>peek(false)}
+      onLostPointerCapture={()=>peek(false)}>
+      <kit.GlassSlider min={0} max={100} step={1} value={value} aria-label="Фон: от светлого к тёмному" onValueChange={change} onValueCommit={save}/>
     </div>:<input type="range" min={0} max={100} step={1} value={value} aria-label="Фон: от светлого к тёмному"
       style={{'--v':`${value}%`} as React.CSSProperties}
       onPointerDown={()=>peek(true)} onPointerCancel={()=>peek(false)} onLostPointerCapture={()=>peek(false)}

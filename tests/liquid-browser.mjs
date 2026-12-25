@@ -14,22 +14,22 @@ try {
     await page.getByRole('button',{name:'Оформление',exact:true}).tap();
     await page.getByRole('option',{name,exact:true}).click();
     await page.waitForFunction(k=>localStorage.getItem('vmk114-style')===k,key);
-    if(key==='liquid')await page.locator('.settings-sheet .lg-track__lens').first().waitFor({state:'attached'});
+    if(key==='liquid')await page.locator('.settings-sheet glass-slider').first().waitFor({state:'attached'});
     else await page.locator('.settings-sheet input[type=range]').waitFor();
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({state:'hidden'});
   };
   await dock.getByText('Полезное').tap();
   await style('Liquid Glass','liquid');
-  await page.locator('.pager > .current .lesson.lg-card').first().waitFor();
+  await page.locator('.pager > .current .lesson.k-list-item').first().waitFor();
   assert.equal(await dock.getByRole('tab').count(),3);
   assert.equal(await dock.getByText('Полезное').count(),0);
   assert.equal(await page.locator('.shell canvas').count(),0);
-  assert.equal(await page.locator('.week-strip .current .day-button strong.lg-button').count(),7);
-  assert.equal(await dock.locator('.lg-track__lens').count(),1);
+  assert.equal(await page.locator('.week-strip .current .day-button strong').count(),7);
+  assert.equal(await dock.locator('glass-tab-bar [part=lens]').count(),1);
   const view=page.getByRole('tablist',{name:'Вид расписания'});
   await view.getByRole('tab',{name:'День'}).press('ArrowRight');
-  await page.locator('.pager>.current .week-day.lg-card').first().waitFor();
+  await page.locator('.pager>.current .week-day').first().waitFor();
   await view.getByRole('tab',{name:'День'}).tap();
   await page.locator('.pager>.current .lesson').first().waitFor();
   await page.reload();
@@ -38,9 +38,10 @@ try {
   await page.mouse.move(source.x+source.width/2,source.y+source.height/2);
   await page.mouse.down();
   await page.mouse.move(target.x+target.width/2,target.y+target.height/2,{steps:10});
-  const lens=dock.locator('.lg-nav[data-lifted] > .lg-track__lens');
-  await lens.locator('.lg-mirror [data-lg-copy]').waitFor();
-  await page.waitForFunction(h=>document.querySelector('.dock .lg-nav > .lg-track__lens')?.getBoundingClientRect().height>h,source.height);
+  await page.waitForFunction(({height,x})=>{
+    const lens=document.querySelector('.dock glass-tab-bar')?.shadowRoot?.querySelector('[part=lens]')?.getBoundingClientRect();
+    return lens && lens.height>height && Math.abs(lens.x+lens.width/2-x)<12;
+  },{height:source.height,x:target.x+target.width/2});
   await page.mouse.up();
   await page.locator('.term-pager .current .term-cal').waitFor();
   assert(await page.locator('.term-pager .slide[inert] .term-cal').evaluateAll(cards=>
@@ -61,7 +62,7 @@ try {
   ]});
   await touch('touchStart',0);
   for(let i=1;i<=8;i++)await touch('touchMove',i/8);
-  await switcher.locator(':scope > .lg-track__lens .lg-mirror').waitFor();
+  // Release immediately. A quick flick must commit the target even when the spring is still catching up.
   await touch('touchEnd');
   await switcher.getByRole('tab',{name:'Экзамены',selected:true}).waitFor();
   await page.locator('.liquid-session [role=tabpanel]:not([inert]) > .agenda-days .agenda-head').filter({hasText:'Январь'}).first().waitFor();
@@ -74,8 +75,8 @@ try {
   assert.equal(await dock.getByRole('button').count(),4);
   assert.equal(await dock.locator('button[data-on]').innerText(),'Сессия');
   assert.equal(await page.locator('[data-glass-host] canvas').count(),0);
-  assert.equal(await page.locator('.lg-track__lens,[data-lg-press]').count(),0);
-  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--lg-accent')),'');
+  assert.equal(await page.locator('glass-tab-bar,glass-segmented').count(),0);
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--glass-accent')),'');
   assert.equal(await page.locator('html[data-liquid-kit]').count(),0);
   assert.deepEqual(errors,[]);
   console.log('PASS optional Liquid Glass, three sections, months, accordion and return to plain tabs');

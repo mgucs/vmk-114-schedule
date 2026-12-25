@@ -1,187 +1,169 @@
-/* Map The Atom's material to the existing campus palettes and layout.
-   Source components and optics: @zakisheriff/liquid-glass 4.2 (MIT). */
+/* glassy-liquid selectors and Konsta iOS ListItem slots.
+   Keep the existing VMK palette, date buttons and photographic wallpaper.
+   No Konsta global theme or reset, even after switching away from Liquid. */
 :root[data-liquid][data-liquid-kit][data-style=glass][data-scheme] {
   --lg2:.82;
-  --lg-accent:var(--g-accent);
-  --lg-fg:var(--foreground);
-  --lg-panel-blur:8px;
-  --lg-font:-apple-system,BlinkMacSystemFont,"Onest Variable",system-ui,sans-serif;
-  --panel-radius:26px;
-  --lg-rim-opacity:1;
-
+  --font-sans:-apple-system,BlinkMacSystemFont,"Onest Variable",system-ui,sans-serif;
+  --glass-foreground:var(--foreground);
+  --glass-accent:var(--g-accent);
+  --glass-tab-selected:var(--g-accent);
+  --glass-segmented-backdrop:none;
+  --glass-segmented-track:color-mix(in srgb,var(--foreground) 9%,transparent);
+  --glass-segmented-thumb:var(--card);
+  --inset:16px;
+  --time-width:52px;
+  --rule:color-mix(in srgb,var(--foreground) 13%,transparent);
+  --group-fill:color-mix(in srgb,var(--background) 78%,var(--card) 12%);
   &[data-scheme=dark] {
-    --lg-fill:color-mix(in srgb,var(--card) 46%,transparent);
-    --lg-panel-fill:color-mix(in srgb,var(--card) 58%,transparent);
-    --lg-tab-selection:var(--lg-segment-selection);
-    --lg-navigation-fill:var(--lg-fill);
+    --glass-appearance:dark;
+    --glass-segmented-thumb:color-mix(in srgb,var(--foreground) 18%,var(--background));
+    --glass-tab-selection:rgb(255 255 255 / .14);
   }
-  &[data-scheme=light] {
-    --lg-panel-fill:rgb(255 255 255 / .54);
-    --lg-tab-selection:var(--lg-thumb);
-    --lg-segment-selection:var(--lg-thumb);
+  &[data-scheme=light] { --glass-appearance:light; }
+  & .glass-atmosphere {
+    background:linear-gradient(180deg,var(--background),color-mix(in srgb,var(--background) 92%,transparent) 32%,var(--wp-wash) 56%,transparent 84%,var(--wp-wash));
   }
-  /* WebKit can draw the lens, but does not displace arbitrary backgrounds. */
-  @supports (-webkit-touch-callout:none) {
-    &[data-scheme=light] { --lg-panel-fill:rgb(255 255 255 / .72); }
-    &[data-scheme=dark] { --lg-panel-fill:color-mix(in srgb,var(--card) 72%,transparent); }
+  & .wallpaper:has(~.shell :is(.session-main,.week-list)) .glass-atmosphere {
+    background:linear-gradient(180deg,var(--background),var(--wp-wash) 46%,var(--background));
   }
-  /* Reuse the earlier Liquid campus wash. */
-  &[data-scheme=dark] .glass-atmosphere {
-    background:linear-gradient(180deg,color-mix(in srgb,var(--background) 89%,transparent),var(--wp-wash) 32%,transparent 65%,color-mix(in srgb,var(--background) 82%,transparent));
-  }
+  & :is(.dayhead,.topbar,.day-button span,.day-button strong,.term-sub,.session-title) { text-shadow:none; }
 
   & .shell>.tabs.dock {
     width:min(340px,calc(100% - 44px)); height:auto; padding:0;
     background:none; box-shadow:none; overflow:visible; border:0;
     -webkit-backdrop-filter:none; backdrop-filter:none;
   }
-  & .dock .lg-nav {
-    width:100%; --lg-glass-blur:17px; font-size:11px;
-    --lg-navigation-fill:color-mix(in srgb,var(--lg-fill) 65%,var(--card));
+  & :is(glass-tab-bar,glass-tab,glass-segmented,glass-segment,glass-slider,glass-switch) { touch-action:none; }
+  & glass-tab-bar { width:100%; font-size:11px; padding:4px; }
+  /* WebKit's CSS renderer can leave text legible behind its regular material. */
+  & .shell>.tabs.dock:has(glass-tab-bar[data-glass-engine=css]) {
+    background:color-mix(in srgb,var(--background) 65%,transparent);
   }
-  & .dock .lg-track__item { padding-inline:0; }
-  & .lg-track--segmented { width:100%; min-width:0; --lg-item-w:0px; }
-  & .lg-track--segmented .lg-track__item { padding-inline:6px; }
-  & .lg-track--sm { width:auto; --lg-item-w:64px; }
-  & .lg-track--sm .lg-track__item { padding-inline:9px; }
+  & glass-tab-bar, & glass-segmented { contain:layout; }
+  & glass-segmented { padding:2px; width:100%; min-width:0; font-size:13px; }
+  & glass-segment { padding-inline:5px; }
+  & glass-segmented[data-size=sm] { width:138px; --glass-segmented-height:34px; }
   & .topbar { height:68px; }
-  & .topbar .icon-button { --lg-h:42px; }
-  & .topbar .brand { --lg-h:46px; gap:8px; padding:0 12px 0 5px; }
-  & .brand strong svg { width:14px; height:14px; }
-  & .header-actions { gap:6px; }
-  & .date-navigation>.icon-button { --lg-h:28px; display:none; }
+  & .brandmark { box-shadow:none; }
+  & .topbar .brand strong { font-weight:600; }
+  & .date-navigation>.icon-button { display:none; }
   @media (hover:hover) and (pointer:fine) {
     & .date-navigation>.icon-button { display:inline-flex; }
   }
   & .date-navigation { align-items:center; margin:0 -4px; }
-  & .day-button strong.lg-button {
-    margin-top:4px; font-size:18px; font-weight:600; padding:0; touch-action:auto;
-    background:var(--lg-fill)!important; text-shadow:none;
-  }
-  & .day-button[aria-pressed=true] strong.lg-button {
-    background:var(--lg-accent)!important; color:var(--background);
-  }
-  & .day-button .pairs { gap:2px; margin-top:6px; }
-  & .day-button .pairs b {width:3.5px; height:3.5px;}
-  & .dayhead { gap:4px 6px; height:auto; min-height:62px; margin:8px 0 10px; }
-  & .dayhead:has(.lg-track) h1 { grid-area:1/1; font-size:clamp(23px,7vw,31px); }
-  & .dayhead .lg-track { grid-area:1/2/2/-1; justify-self:end; }
-  & .dayhead .dayhead-back { grid-area:2/3; justify-self:end; --lg-h:28px; font-size:12px; }
+  & .day-button strong { font-weight:520; box-shadow:none; }
+  & .day-button[aria-pressed=true] strong { background:var(--g-accent)!important; color:var(--background); }
+  & .day-button .pairs { gap:2px; margin-top:5px; }
+  & .day-button .pairs b {width:3px; height:3px;}
+  & .day-button .pairs b[class=""] { visibility:hidden; }
+  & .dayhead { gap:2px 6px; height:auto; min-height:60px; margin:10px 0 12px; }
+  & .dayhead:has(glass-segmented) h1 { grid-area:1/1; font-size:clamp(23px,7vw,31px); font-weight:620; }
+  & .dayhead glass-segmented { grid-area:1/2/2/-1; justify-self:end; }
+  & .dayhead .dayhead-back { grid-area:2/3; justify-self:end; font-size:13px; background:none; color:var(--g-accent); padding:0; }
   & .dayhead .dayhead-back:not([data-on]) { display:none; }
   & .dayhead p { grid-area:2/1/3/-1; margin:0; height:auto; white-space:normal; }
   & .dayhead:has(.dayhead-back[data-on]) p { grid-column:1/3; text-wrap:balance; }
 
-  & .lg-button { will-change:auto; }
-  & :is(.pager,.term-pager,.session-pager,.week-strip,.week-list,.changes-dialog) .lg-button { touch-action:auto; }
-  & .lg-button--filled { color:var(--background); }
-  & .lg-card { background-image:none; border:none; }
-  /* GlassCard draws its entire material on ::before. Clear the old edge-only mask. */
-  & .lg-glass::before { display:block; padding:0; -webkit-mask:none; mask:none; }
-  & .lg-track__lens.lg-glass { --lg-selection-lens-bevel:var(--g-lens-shadow); }
-  & .lg-track__lens.lg-glass::before { opacity:var(--lg-lift); }
-  & :is(.lg-card,.lg-button,.lg-track) { text-shadow:none; }
-  & .lg-button[data-slot=dialog-close] { width:var(--lg-h); right:10px; top:10px; }
-  & .lg-button:active { transform:none; }
-  & .lg-card .lg-button, & .week-rows .lg-button {
-    --lg-glass-shadow:var(--g-lens-shadow); --lg-h:28px;
+  /* One inset group. The shared fill needs no blur on any of the moving pages. */
+  & .pager .day, & .week-list, & .agenda-list {
+    background:var(--g-sheen),var(--group-fill); border-radius:20px; box-shadow:var(--c-shadow);
     -webkit-backdrop-filter:none; backdrop-filter:none;
   }
-  & .week-rows .absence-button { font-size:12px; }
-  & .lg-card .lg-button:not(.lg-button--filled) { --lg-glass-fill:var(--g-chip); }
-  & .agenda-room .lg-button { --lg-h:29px; }
-  & .lg-button:not([data-lg-press]) { touch-action:auto; }
-  & .day-button strong.lg-button:not([data-pressed]) { --lg-glass-shadow:var(--g-lip); }
-  & .slide[inert] .lg-glass, & .slide[inert] .lg-glass::before,
-  & [role=tabpanel][inert] .lg-glass { -webkit-backdrop-filter:none; backdrop-filter:none; }
-  & .lg-button[data-pressed] { z-index:4; }
-  & .lg-card.lesson { --panel-padding:12px 16px 14px; }
-  & .lg-card.lesson.current { --panel-padding:12px 16px 24px; }
-  & .lesson-time { gap:7px; }
-  & .lesson-time .range { margin-right:4px; font-size:14px; }
-  & .lesson-time .tag { margin-left:0; font-size:11px; padding:4px 9px; border-radius:999px; }
-  & .lesson h3 { margin-top:5px; line-height:1.22; }
-  & .lesson .progress { position:absolute; }
-  & .lesson-actions .lg-button { --lg-h:28px; font-size:12px; gap:4px; }
-  & .lesson-actions .lg-button svg { width:14px; height:14px; }
+  & .pager .day { flex:none; }
+  & .pager .day:has(.empty:only-child) { background:none; box-shadow:none; }
+  & :is(.list .lesson,.event-line,.week-day,.gap,.gap-label,.empty,.empty svg,.glance-line,.now-bar,.room,.absence-button,.homework-button,.live) {
+    background:none; box-shadow:none; border:0; border-radius:0;
+    -webkit-backdrop-filter:none; backdrop-filter:none;
+  }
+  & .list { gap:0; flex:none; }
+  & .pager .k-list-item { display:block; margin:0; padding:0; flex:none; opacity:1; transform:none; max-height:none; }
+  & .event-line::before, & .gap::before, & .gap::after { display:none; }
+  & .schedule-row { display:flex; align-items:flex-start; padding-inline:var(--inset); color:inherit; }
+  & .schedule-time {
+    display:flex; flex-flow:column; gap:4px; flex:none; width:var(--time-width); margin:0 var(--inset) 0 0;
+    padding:17px 0; color:var(--foreground); font-size:16px; font-weight:580; line-height:20px; font-variant-numeric:tabular-nums;
+  }
+  & .schedule-time time+time { color:var(--muted-foreground); font-size:14px; font-weight:450; }
+  & .schedule-info { flex:1; min-width:0; padding:16px 0; }
+  & .k-list-item+.k-list-item .schedule-info, & .event-line+.list .lesson:first-child .schedule-info { border-top:1px solid var(--rule); }
+  & .schedule-title, & .schedule-title>div { white-space:normal; overflow:visible; }
+  & .k-list-item h3 {
+    margin:0; color:var(--foreground); font-size:17px; font-weight:570; line-height:1.26;
+    letter-spacing:-.025em; overflow-wrap:anywhere; text-wrap:pretty;
+  }
+  & .schedule-meta {
+    display:flex; align-items:center; gap:6px; min-height:20px; margin:0 0 4px; color:var(--g-accent);
+    font-size:12px; font-weight:540; line-height:1.25;
+  }
+  & .lesson-actions { height:20px; gap:2px; margin-right:-6px; }
   & .lesson-actions .homework-button:not(.has-task) { display:none; }
   & .lesson.current .lesson-actions .homework-button { display:flex; }
-  & .homework-actions { flex-wrap:wrap; gap:8px; }
-  & .room.lg-button { --lg-h:28px; font-size:13px; gap:4px; }
-  & .lg-card.event-line { --panel-padding:12px 16px; }
-  /* GlassCard reserves ::before for optics. Keep VMK's event marker in the flex row. */
-  & .lg-card.event-line::before { width:auto; height:auto; box-shadow:none; background-color:transparent; }
-  & .lg-card.event-line::after {
-    content:''; order:-1; display:block; position:relative; inset:auto; z-index:1; flex-shrink:0;
-    width:8px; height:8px; border-radius:50%; background:var(--event); opacity:1;
-    box-shadow:0 0 0 4px color-mix(in srgb,var(--event) 22%,transparent);
+  & .absence-button { color:var(--muted-foreground); }
+  & .absence-button[aria-pressed=true] { color:var(--warn-fg); }
+  & .lesson .teacher-row, & .event-line small {
+    margin-top:5px; color:var(--muted-foreground); font-size:13px; font-weight:430; line-height:1.4;
   }
-  & .event-line small { font-weight:500; }
-  & .lg-card:is(.glance-line,.now-bar) { padding:11px 16px; border-radius:var(--panel-radius); }
-  & .glance-line.lg-card, & .now-bar.lg-card { flex-wrap:wrap; gap:2px 6px; }
+  & .list .lesson .room { padding:2px 0; font-size:14px; font-weight:600; }
+  & .list .lesson .room:is(button) { color:var(--g-accent); }
+  & .lesson .progress { position:absolute; bottom:6px; left:calc(2 * var(--inset) + var(--time-width)); }
+  & .lesson .live { padding:0; color:var(--now); font-size:12px; }
+  & .gap { margin-left:calc(2 * var(--inset) + var(--time-width)); align-self:stretch; padding:0; }
+  & .gap-label { padding:0; font-size:12px; }
+  & .gap-label b { font-weight:500; color:inherit; }
+  & .gap::after { display:block; background:var(--rule); margin-right:var(--inset); }
+  & .gap-label small { display:none; }
+  & .glance-line, & .now-bar { margin:0; padding:14px var(--inset); flex-wrap:wrap; gap:3px 6px; }
+  & .pager .glance-line { border-bottom:1px solid var(--rule); }
   & .glance-line span, & .now-bar span { white-space:normal; flex-basis:100%; }
   & .now-bar span { order:1; }
-  & .lg-card.now-bar { padding-bottom:17px; margin-bottom:9px; }
-  & .lg-card.now-bar i { position:absolute; }
-  & .week-day.lg-card { padding:0 0 8px; border-radius:var(--panel-radius); }
-  & .week-day .lg-card.event-line { --panel-padding:7px 12px; --panel-radius:18px; }
-  & .lg-card.lesson.past {opacity:1;}
-  & .lg-card.lesson.past h3 { color:var(--muted-foreground); }
-  & .lg-card.term-cal { flex-shrink:0; --panel-padding:10px 8px 12px; }
+  & .week-list { gap:0; }
+  & .week-day { padding:6px 0 12px; margin:0; }
+  & .week-head { flex-wrap:wrap; row-gap:2px; }
+  & .week-day+.week-day { border-top:1px solid var(--rule); }
+  & .week-day .schedule-info, & .week-day .schedule-time { padding-block:8px; }
+  & .week-day h3 { font-size:15px; }
+
+  & :is(.term-cal,.term-day,.term-facts div,.session-empty,.session-what,.term-dates) {
+    background:var(--group-fill); box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none;
+  }
   & .term-top { gap:5px; height:auto; min-height:36px; }
   & .term-top h2 { min-width:0; white-space:normal; line-height:1.15; }
   & .term-top .term-today { margin-right:0; padding-inline:8px; }
-  & .term-top .lg-button:not(.term-today) { --lg-h:34px; }
   & .term-head-row { flex-wrap:wrap; }
-  & .lg-card.term-day { --panel-padding:12px 14px; }
-  & .term-facts .lg-card { --panel-padding:12px; overflow-wrap:anywhere; --panel-radius:20px; }
-  & .session-controls { position:sticky; top:max(10px,env(safe-area-inset-top)); z-index:3; }
-  & .liquid-session[data-pinned] .session-controls { --lg-navigation-fill:var(--g-thick); }
-  & .agenda-day ul.lg-card { padding:0 14px; border-radius:var(--panel-radius); }
-  & .agenda-room .lg-button { padding:0 10px 0 25px; }
-  & .agenda-gap { color:var(--foreground); }
-  & .agenda-gap, & .agenda-head { text-shadow:var(--g-text-shadow); }
-  & [data-slot=dialog-close] { position:absolute; --lg-h:34px; padding:0; }
+  & .session-controls { position:sticky; top:max(10px,env(safe-area-inset-top)); z-index:3; --glass-segmented-track:var(--group-fill); }
+  & .agenda-list { padding:2px 0 2px 10px; }
+  & .agenda-day ul, & .agenda-day[data-next] time, & .session-books { background:none; box-shadow:none; }
+  & .agenda-day ul { padding-left:0; border-radius:0; }
+  & .agenda-day+.agenda-day { padding-top:0; }
+  & .agenda-day+.agenda-day:not(:has(.agenda-gap)) ul { border-top:1px solid var(--rule); }
+  & .agenda-gap { margin:2px 0; }
+  & .agenda-source { text-shadow:var(--g-text-shadow); }
+  & .term-facts { background:var(--group-fill); border-radius:20px; gap:0; }
+  & .term-facts div { background:none; border-radius:0; }
   & .more-list>:is(button,a) { min-height:46px; }
-  & .search-examples .lg-button { padding-inline:10px; }
-  & .search-dialog .lg-track__item { padding-inline:0; }
   & .homework-editor { color:var(--foreground); }
   & .homework-editor textarea { background:var(--g-chip); }
+  & .homework-actions { flex-wrap:wrap; gap:8px; }
   & .homework-actions .stats-toggle { margin-right:auto; }
   & .homework-actions .stats-toggle+span { flex-basis:100%; height:0; }
-  & .homework-actions .lg-button { padding-inline:9px; }
   & .homework-actions .small-primary { margin-left:auto; }
-  & .footer-links .lg-button { font-size:13px; }
-  /* WebKit omits zero-height end spacers from the scrollable range.
-     The last choice (Liquid Glass) must stay centred when the sheet opens. */
+  & .background-control glass-slider { display:block; width:100%; }
+  /* WebKit omits zero-height end spacers from the scrollable range. */
   & .settings-sheet .dial { position:relative; }
   & .settings-sheet .dial::before, & .settings-sheet .dial::after { min-width:50%; height:1px; }
-  & .settings-sheet>.lg-track { width:auto; flex-shrink:0; }
   &[data-peek=slider] .background-control { visibility:visible; }
   &[data-peek=slider] .settings-sheet { -webkit-backdrop-filter:none!important; backdrop-filter:none!important; }
-  & .liquid-slider .lg-slider__input { height:100%; margin:0; }
 
-  @media (max-width:399px) {
-    & .term-top:has(.term-today) { margin-left:3px; }
-    & .term-top:has(.term-today) h2 { font-size:17px; }
-    & .term-top:has(.term-today) h2 span { display:block; font-size:13px; }
-    & .term-facts { grid-auto-flow:row; grid-template-columns:1fr; gap:6px; }
-    & .term-facts .lg-card { --panel-padding:10px 12px; flex-direction:row; gap:8px; align-items:baseline; }
-    & .term-facts b { flex-shrink:0; }
-    & .term-facts span { overflow-wrap:anywhere; }
-  }
   @media (max-width:365px) {
-    & .header-actions {gap:4px;}
-    & .topbar .icon-button {--lg-h:36px;}
-    & .dayhead:has(.lg-track) h1 { font-size:21px; }
-    & .topbar .brand {gap:5px; padding-right:8px;}
-    & .lg-track--sm {--lg-item-w:58px;}
-    & .lg-track--sm .lg-track__item {padding-inline:6px;}
-    & .lg-track--segmented {font-size:12px;}
-    & .day-button .pairs { gap:1px; }
-    & .day-button strong.lg-button { --lg-h:34px; }
+    --inset:12px; --time-width:48px;
+    & .dayhead:has(glass-segmented) h1 { font-size:21px; }
+    & glass-segmented { font-size:12px; }
+    & glass-segmented[data-size=sm] { width:121px; }
+    & .header-actions .icon-button { width:36px; }
   }
   @media (min-width:640px) {
-    & .lg-card.lesson { --panel-padding:16px 22px 18px; }
-    & .lg-card.lesson.current { --panel-padding:16px 22px 26px; }
+    --inset:22px; --time-width:62px;
+    & .k-list-item h3 { font-size:19px; }
+    & .lesson .teacher-row, & .event-line small { font-size:14px; }
   }
 }

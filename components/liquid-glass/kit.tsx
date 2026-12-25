@@ -1,14 +1,14 @@
-// The Atom 4.2 uses a live copy of the glyphs inside its refracting lenses.
-// No WebGL page capture. https://github.com/zakisheriff/Liquid-Glass
-import {memo, startTransition, useLayoutEffect, useRef, type ComponentProps, type ReactNode} from 'react';
-import {GlassButton as Button, GlassCard as Card, GlassNav, GlassSegmented,
-  GlassSwitch, SPRINGS, createSpring, useRefraction} from '@zakisheriff/liquid-glass';
+// Only navigation and controls use the glassy-liquid renderer.
+// Konsta's iOS ListItem owns the media, title, action and detail slots.
+import {startTransition, type MouseEventHandler, type ReactNode} from 'react';
+import {GlassTabBar,GlassTab,GlassSegmented,GlassSegment,GlassSwitch} from 'glassy-liquid/react';
+import {ListItem} from 'konsta/react';
 import {CalendarDotsIcon} from '@phosphor-icons/react/dist/csr/CalendarDots';
 import {ClockIcon} from '@phosphor-icons/react/dist/csr/Clock';
 import {GraduationCapIcon} from '@phosphor-icons/react/dist/csr/GraduationCap';
-import '@zakisheriff/liquid-glass/styles.css';
 import './schedule.css';
-export {GlassSlider} from '@zakisheriff/liquid-glass';
+export {UserMinusIcon as AbsenceIcon} from '@phosphor-icons/react/dist/csr/UserMinus';
+export {GlassSlider} from 'glassy-liquid/react';
 
 type Choice<T> = {value:T; label:string};
 type TabsProps<T> = {
@@ -17,88 +17,58 @@ type TabsProps<T> = {
 };
 const icons = {schedule:ClockIcon,calendar:CalendarDotsIcon,session:GraduationCapIcon};
 
+// Keep a drag inside the selector when Chromium starts a horizontal pan
+// on a slotted label. Scope the non-passive listener to the control itself.
+function hold(e:TouchEvent){
+  if(e.cancelable && e.touches.length===1)e.preventDefault();
+}
+function bindSelector(el:HTMLElement|null){
+  el?.addEventListener('touchstart',hold,{passive:false});
+}
+
 export function GlassTabs<T extends string>({options,value,onValueChange,navigation,size,panelId,'aria-label':label}:TabsProps<T>) {
-  const index=Math.max(0,options.findIndex(o=>o.value===value));
-  const select=(i:number)=>{if(options[i] && options[i].value!==value)onValueChange(options[i].value);};
+  const select=(key:string)=>{
+    const item=options.find(o=>o.value===key);
+    if(item && item.value!==value)onValueChange(item.value);
+  };
+  // Bind attributes before the custom elements measure (the React adapter
+  // releases defer-hydration in its layout effect). Use VMK's CSS dock shadow
+  // so startup never rasterizes the kit's large nine-slice shadow.
   if(navigation)return <nav className="tabs dock" aria-label={label}>
-    <GlassNav aria-label={label} activeIndex={index} onChange={i=>startTransition(()=>select(i))} items={options.map(item=>{
-      const Icon=icons[item.value as keyof typeof icons];
-      return {label:item.label,icon:<Icon/>,activeIcon:<Icon weight="fill"/>};
-    })}/>
+    <GlassTabBar defer-hydration="" shadow="var(--g-drop)" ref={bindSelector} aria-label={label} material="regular" value={value}
+      onValueChange={key=>startTransition(()=>select(key))}>
+      {options.map(item=>{
+        const Icon=icons[item.value as keyof typeof icons];
+        return <GlassTab key={item.value} value={item.value} aria-label={item.label}
+          onClick={e=>{if(e.detail===0)select(item.value);}}>
+          <Icon aria-hidden weight={item.value===value?'fill':'regular'}/>{item.label}
+        </GlassTab>;
+      })}
+    </GlassTabBar>
   </nav>;
-  const control=<GlassSegmented aria-label={label} options={options.map(o=>o.label)} size={size==='sm'?'sm':'md'}
-    value={index} onChange={select}/>;
-  return panelId?<LinkedTabs id={panelId} count={options.length}>{control}</LinkedTabs>:control;
+  const control=<GlassSegmented defer-hydration="" ref={bindSelector} aria-label={label} data-size={size} value={value} onValueChange={select}>
+    {options.map((item,i)=><GlassSegment key={item.value} value={item.value} onClick={e=>{if(e.detail===0)select(item.value);}}
+      id={panelId?panelId+'-tab-'+i:undefined} aria-controls={panelId?panelId+'-panel-'+i:undefined}>{item.label}</GlassSegment>)}
+  </GlassSegmented>;
+  return panelId?<div className="session-controls">{control}</div>:control;
 }
 
-// The kit owns the actual tab buttons. Link the originals to the session pages,
-// never the inert copies projected through a lens.
-function LinkedTabs({id,count,children}:{id:string;count:number;children:ReactNode}){
-  const host=useRef<HTMLDivElement>(null);
-  useLayoutEffect(()=>{
-    host.current?.querySelectorAll(':scope > .lg-track > [role=tab]').forEach((tab,i)=>{
-      tab.id=id+'-tab-'+i;
-      tab.setAttribute('aria-controls',id+'-panel-'+i);
-    });
-  },[id,count]);
-  return <div ref={host} className="session-controls">{children}</div>;
-}
-
-export function GlassButton({className='',children,...props}:ComponentProps<'button'>){
-  const icon=className.includes('icon-button') || className==='absence-button' || className==='dismiss-message'
-    || (!className && typeof children==='object' && !Array.isArray(children));
-  const filled=className==='save-task' || className==='small-primary' || props['aria-pressed']===true;
-  // Inside a list, the kit's native touchmove handler would prevent scrolling.
-  // Keep the GlassButton markup and material and let scroll cancel the press.
-  if(!className.includes('icon-button') && className!=='brand' && className!=='session-books'){
-    const variant=filled?'filled':'glass';
-    return <button type="button" {...scrollPress} {...props} data-liquid-glass="" data-shimmer=""
-      data-icon-only={icon?'':undefined} className={['lg-glass lg-button lg-button--sm','lg-button--'+variant,className].join(' ')}>
-      <span className={icon?'lg-button__icon':'lg-button__label'}>{children}</span>
-    </button>;
-  }
-  return <Button {...props} className={className} size={className==='brand'||className.includes('icon-button')?'md':'sm'}
-    variant={filled?'filled':'glass'} icon={icon?children:undefined}>{icon?null:children}</Button>;
-}
-
-// The Atom press.ts sizing and springs, only while the pointer is down.
-// A horizontal or vertical pan cancels via pointercancel without preventDefault.
-const active=new WeakMap<HTMLElement,ReturnType<typeof createSpring>>();
-function release({currentTarget:el}:React.PointerEvent<HTMLElement>){
-  delete el.dataset.pressed;
-  const spring=active.get(el);
-  spring?.tune(SPRINGS.release);
-  spring?.set(1);
-}
-const scrollPress={
-  onPointerDown({currentTarget:el,isPrimary,button}:React.PointerEvent<HTMLElement>){
-    if(!isPrimary || button!==0)return;
-    const grow=Math.min(.22,Math.max(.07,9/Math.sqrt(el.offsetWidth*el.offsetHeight)));
-    const spring=active.get(el)??createSpring(1,SPRINGS.press,scale=>{el.style.scale=scale===1?'':String(scale);});
-    active.set(el,spring);
-    el.dataset.pressed='';
-    spring.tune(SPRINGS.press);
-    spring.set(1+grow);
-  },
-  onPointerUp:release,onPointerCancel:release,onPointerLeave:release
+type RowProps={
+  className:string; title:string; kind?:string; start?:string; end?:string;
+  status?:ReactNode; actions?:ReactNode; children?:ReactNode; onClick?:MouseEventHandler<HTMLElement>;
 };
 
-// Use the kit's circle and press physics on the numeral, leaving the full
-// native date button and the horizontal scroll gesture intact.
-export const DayNumber=memo(function DayNumber({children}:{children:ReactNode}){
-  const ref=useRef<HTMLElement>(null);
-  useRefraction(ref,{kind:'surface',bezel:12});
-  return <strong {...scrollPress} ref={ref} data-liquid-glass="" data-shimmer="" data-icon-only=""
-    className="lg-glass lg-button lg-button--sm">{children}</strong>;
-});
-
-export function GlassCard({className='',...props}:ComponentProps<'div'>) {
-  return <Card className={className} padding="var(--panel-padding, 14px)" radius="var(--panel-radius, 26px)"
-    role={className.startsWith('lesson ')?'article':undefined} {...props}/>;
+export function ScheduleRow({className,title,kind,start,end,status,actions,children,onClick}:RowProps) {
+  return <ListItem component="article" className={className} dividers={false} onClick={onClick}
+    contentClassName="schedule-row" mediaClassName="schedule-time" innerClassName="schedule-info"
+    titleWrapClassName="schedule-title" strongTitle
+    media={start?<><time>{start}</time>{end && <time>{end}</time>}</>:<CalendarDotsIcon size={22} aria-hidden/>}
+    header={(kind||status||actions)?<div className="schedule-meta">{kind && <span>{kind}</span>}{status}{actions}</div>:null}
+    title={<h3>{title}</h3>} innerChildren={children}/>;
 }
 
 type CheckProps={label:string; checked:boolean; onChange:(value:boolean)=>void};
 export function Switch({label,checked,onChange}:CheckProps){
-  return <label className="stats-toggle"><GlassSwitch aria-label={label} checked={checked} onChange={onChange}/>{label}</label>;
+  return <label className="stats-toggle"><GlassSwitch aria-label={label} checked={checked} onCheckedChange={onChange}/>{label}</label>;
 }
 export const Checkbox=Switch;

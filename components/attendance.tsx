@@ -1,4 +1,4 @@
-import {Action} from '@/components/liquid';
+import {Action,useLiquid} from '@/components/liquid';
 import {readStorage, storageKeys, writeStorage} from '../lib/storage.mjs';
 import {useCallback, useEffect, useState} from 'react';
 import {ChevronRight} from 'lucide-react';
@@ -75,7 +75,8 @@ export function AbsenceHistory({open,onOpenChange,days,label,onPick}:{open:boole
 }
 
 export function AbsenceButton({subject, pressed, onToggle}:{subject:string;pressed:boolean;onToggle:()=>void}) {
+  const kit=useLiquid();
   const label = pressed ? 'Снять отметку об отсутствии' : 'Отметить отсутствие';
   return <Action type="button" className="absence-button" aria-label={`Отсутствие: ${subject}`} aria-pressed={pressed} title={label}
-    onClick={event => { event.stopPropagation(); onToggle(); }}>н</Action>;
+    onClick={event => { event.stopPropagation(); onToggle(); }}>{kit?<kit.AbsenceIcon size={17} weight={pressed?'fill':'regular'} aria-hidden/>:'н'}</Action>;
 }
