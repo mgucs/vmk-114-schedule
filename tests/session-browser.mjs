@@ -53,7 +53,12 @@ try {
   await touch('touchStart',[{x:pos.x+pos.width/2,y}]);
   await touch('touchMove',[{x:pos.x+pos.width*.8,y:y+26}]);
   await page.waitForFunction(()=>document.querySelector('.session-controls glass-segment[value="2"]')?.hasAttribute('data-current'));
-  assert((await bar.locator('[part=lens]').boundingBox()).x>pos.x+pos.width*.55);
+  // A tab highlights as soon as the lens crosses its midpoint. Allow the
+  // spring to catch up with the held finger before checking its left edge.
+  await page.waitForFunction(edge=>{
+    const lens=document.querySelector('.session-controls glass-segmented')?.shadowRoot?.querySelector('[part=lens]');
+    return lens && lens.getBoundingClientRect().x>edge;
+  },pos.x+pos.width*.55);
   await touch('touchCancel');
   await expectPage('Экзамены');
   await page.waitForFunction(()=>!document.querySelector('[data-glass-moving],[data-pressed],[data-dragging]'),null,{timeout:650});

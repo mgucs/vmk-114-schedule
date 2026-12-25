@@ -1,4 +1,5 @@
 import {startTransition} from 'react';
+import {springs} from 'glassy-liquid';
 import {GlassTabBar,GlassTab,GlassSegmented,GlassSegment,GlassSwitch} from 'glassy-liquid/react';
 import {BookOpenIcon} from '@phosphor-icons/react/dist/csr/BookOpen';
 import {CalendarDotsIcon} from '@phosphor-icons/react/dist/csr/CalendarDots';
@@ -6,6 +7,11 @@ import {ClockIcon} from '@phosphor-icons/react/dist/csr/Clock';
 import {GraduationCapIcon} from '@phosphor-icons/react/dist/csr/GraduationCap';
 import './glass-sliders.css';
 export {GlassSlider} from 'glassy-liquid/react';
+
+// Slightly damp the shared glass controls on release. Keep their finger
+// tracking and input latency independent of the settling motion.
+Object.assign(springs.snap,{bounce:0.18});
+Object.assign(springs.release,{bounce:0.27});
 
 type Choice<T> = {value:T; label:string};
 type TabsProps<T> = {

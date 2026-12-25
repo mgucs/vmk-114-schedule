@@ -22,7 +22,24 @@ try {
   assert.equal(await page.evaluate(()=>localStorage.getItem('vmk114-shade')),'62');
   assert.equal(await page.locator('[data-liquid],.k-list-item').count(),0);
   assert.equal(await dock.getByRole('tab').count(),4);
+  // A tap must animate through the bar even if pointerup precedes the first frame.
+  const bar=dock.locator('glass-tab-bar');
+  await bar.evaluate(el=>{
+    const lens=el.shadowRoot.querySelector('[part=lens]');
+    const center=node=>{const r=node.getBoundingClientRect();return r.left+r.width/2;};
+    const from=center(el.firstElementChild), to=center(el.lastElementChild);
+    el.addEventListener('pointerdown',()=>{
+      const start=performance.now();
+      function check(){
+        const fraction=(center(lens)-from)/(to-from);
+        if(fraction>0.1 && fraction<0.9)el.dataset.crossed='';
+        else if(performance.now()-start<1000)requestAnimationFrame(check);
+      }
+      requestAnimationFrame(check);
+    },{once:true});
+  });
   await dock.getByRole('tab',{name:'Полезное'}).tap();
+  await dock.locator('glass-tab-bar[data-crossed]').waitFor({timeout:2000});
   await page.getByRole('heading',{name:'Полезное',exact:true}).first().waitFor();
   await dock.getByRole('tab',{name:'Расписание'}).tap();
   await page.locator('.pager > .current article.lesson .lesson-time').first().waitFor();

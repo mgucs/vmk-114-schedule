@@ -37,18 +37,23 @@ function appDate() {
   } catch { return ''; }
 }
 
-// In glassy-liquid 0.1.0 a short flick selects whichever tab the spring has
-// reached by pointerup. Use the same spring's target, including the grip offset.
-// Keep the library's drag, rubber-banding, cancellation and release animation.
+// Adapter for glassy-liquid 0.1.0. On release the finger can be ahead of
+// the spring. Commit its target. The built-in MutationObserver also measures
+// after every value/icon change. Only the initial layout should jump to the
+// selected tab, subsequent layouts must preserve the spring's velocity.
 function liquidSelector():Plugin {
   return {
     name:'vmk-liquid-selector',
     enforce:'pre',
     transform(code,id){
       if(!id.endsWith('/glassy-liquid/dist/components/selector.js'))return null;
-      const from='moved ? this.indexAt(this.x.value)';
-      if(!code.includes(from))return null;
-      return {code:code.replace(from,'moved ? this.indexAt(this.x.target)'),map:null};
+      const fixed=code
+        // A second drag can begin while the lens is still settling (e.g. after
+        // cancellation). Measure grip relative to the selected tab's center.
+        .replace('onSel ? this.x.value - x : 0','onSel ? g.x + g.width / 2 - x : 0')
+        .replace('moved ? this.indexAt(this.x.value)','moved ? this.indexAt(this.x.target)')
+        .replace('this.measure(true);','this.measure(this.geometry.length === 0);');
+      return {code:fixed,map:null};
     },
   };
 }
