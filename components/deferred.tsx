@@ -1,4 +1,4 @@
-import {Action} from '@/components/liquid';
+import {Action} from '@/components/glass-controls';
 import {Component, Suspense, type ReactNode} from 'react';
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from './ui/dialog';
 

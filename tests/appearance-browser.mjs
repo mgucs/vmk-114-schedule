@@ -16,18 +16,18 @@ try {
   assert.equal(await dialog.count(),0);
   assert.equal(await page.locator('html').getAttribute('data-style'),'glass');
   const nav=page.getByRole('navigation',{name:'Разделы'});
-  await nav.getByRole('button',{name:'Сессия'}).tap();
+  await nav.getByRole('tab',{name:'Сессия'}).tap();
   await page.locator('section.session').waitFor();
-  await nav.getByRole('button',{name:'Календарь'}).tap();
+  await nav.getByRole('tab',{name:'Календарь'}).tap();
   await page.locator('.term-pager .slide.current').getByText(/декабрь/i).first().waitFor();
   await page.locator('.term-pager .slide.current [aria-label="Предыдущий месяц"]').click();
   await page.locator('.term-pager .slide.current').getByText(/ноябрь/i).first().waitFor();
-  await nav.getByRole('button',{name:'Календарь'}).focus();
+  await nav.getByRole('tab',{name:'Календарь'}).focus();
   await page.keyboard.press('ArrowRight');
   await page.locator('section.session').waitFor();
-  await nav.getByRole('button',{name:'Полезное'}).tap();
+  await nav.getByRole('tab',{name:'Полезное'}).tap();
   await page.locator('main h1').getByText('Полезное').waitFor();
-  await nav.getByRole('button',{name:'Расписание'}).tap();
+  await nav.getByRole('tab',{name:'Расписание'}).tap();
   const more=async name=>{
     await page.getByRole('button',{name:'Ещё',exact:true}).tap();
     await dialog.getByRole('button',{name}).tap();

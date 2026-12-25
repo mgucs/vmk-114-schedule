@@ -1,4 +1,4 @@
-import {Action,useLiquid} from '@/components/liquid';
+import {Action,useGlassControls} from '@/components/glass-controls';
 import {useMemo,useState,type ReactNode} from 'react';
 import {Search,X} from 'lucide-react';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from './ui/dialog';
@@ -12,7 +12,7 @@ const typeNames:Record<string,string>={lecture:'Лекция',consultation:'Ко
 // Where and when any class of the selected course happens: by teacher, subject, room or group.
 // `dates` holds this week's date for every weekday, so one-off classes are shown only on their day.
 export function useSearch({table,term,dates,today,clock,group,room}:{table:any;term:{start:string;end:string;odd:boolean}[]|null;dates:string[];today:string;clock:string;group:string;room:(name:string,date:string,start:string)=>ReactNode}){
-  const kit=useLiquid();
+  const kit=useGlassControls();
   const second=group.startsWith("2");
   const examples=second ? ['Ломов','механика','П-14','214'] : ['Ким','анализ','606','118'];
   const index=useMemo(()=>searchIndex(table) as Row[],[table]);

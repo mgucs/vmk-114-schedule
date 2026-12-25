@@ -20,11 +20,11 @@ try {
   assert.equal((await page.request.get(base+'brand/msu-night.webp')).status(),200);
   const nav=page.getByRole('navigation',{name:'Разделы'});
   const initialDay=await page.locator('.day-button[aria-pressed=true]').getAttribute('aria-label');
-  await nav.getByRole('button',{name:'Сессия'}).tap();
+  await nav.getByRole('tab',{name:'Сессия'}).tap();
   await page.locator('section.session').waitFor();
-  await nav.getByRole('button',{name:'Сессия',exact:true}).focus();await page.keyboard.press('ArrowLeft');
+  await nav.getByRole('tab',{name:'Сессия',exact:true}).focus();await page.keyboard.press('ArrowLeft');
   await page.getByRole('heading',{name:'Календарь',exact:true}).waitFor();
-  await nav.getByRole('button',{name:'Расписание',exact:true}).click();
+  await nav.getByRole('tab',{name:'Расписание',exact:true}).click();
   await page.locator('.pager .slide.current .lesson').first().waitFor();
   await page.waitForTimeout(600);
   const cdp=await context.newCDPSession(page);
@@ -47,10 +47,10 @@ try {
   }
   await page.setViewportSize({width:390,height:844});
   await page.getByRole('button',{name:'Оформление',exact:true}).click();
-  await page.getByRole('radio',{name:'Светлые'}).click();
+  await page.getByRole('tab',{name:'Светлые'}).click();
   await page.getByRole('option',{name:'Снег'}).click();
   await page.waitForFunction(()=>document.documentElement.dataset.theme==='snow');
-  await page.locator('input[type=range]').focus();await page.keyboard.press('End');
+  await page.locator('glass-slider').focus();await page.keyboard.press('End');
   await page.keyboard.press('Escape');await page.reload();
   assert.equal(await page.locator('html').getAttribute('data-theme'),'snow');
   assert.equal(await page.evaluate(()=>localStorage.getItem('vmk114-shade')),'100');

@@ -1,4 +1,4 @@
-import {Action,useLiquid,useLiquidStyle} from '@/components/liquid';
+import {Action,useGlassControls} from '@/components/glass-controls';
 import React, {createContext, lazy, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties} from 'react';
 import {ArrowUpRight, Ellipsis, CalendarDays, CalendarRange, ChevronDown, GraduationCap, History, ChevronLeft, ChevronRight, RefreshCw, Share2, WifiOff, X} from 'lucide-react';
 import {Dialog, DialogContent, DialogTitle, DialogDescription} from '@/components/ui/dialog';
@@ -160,14 +160,20 @@ function LessonCard({lesson,date,today,clock,change,next,hw,absence,preferredTea
   const note = lesson.rule?.dates ? 'Только '+lesson.rule.dates.map(d=>formatDate(d,{day:'numeric',month:'short'})).join(', ') : lesson.rule?.from || lesson.rule?.until ? [lesson.rule.from && 'С '+formatDate(lesson.rule.from), lesson.rule.until && (lesson.rule.from ? 'по ' : 'По ')+formatDate(lesson.rule.until)].filter(Boolean).join(' ') : '';
   // Time left is in the bar under the header; the card only says the class is on.
   const label = now ? 'идёт' : next ? `через ${duration(left)}` : '';
-  const kit=useLiquid();
   const className=`lesson ${lesson.type} ${now?'current':''} ${past?'past':''}`;
   const onClick:React.MouseEventHandler<HTMLElement>=event=>{
-    if(!hw.editing && !(event.target as HTMLElement).closest('button,a,textarea,input,label,glass-switch'))hw.open();
+    if(!hw.editing && !(event.target as HTMLElement).closest('button,a,textarea,input,label'))hw.open();
   };
   const actions=<div className="lesson-actions"><HomeworkButton task={hw.task} onClick={hw.open}/>{absence}</div>;
   const status=label && <span className={`live ${now?'on':'next'}`}>{label}</span>;
-  const details=<>
+  return <LessonAt.Provider value={{date,start:lesson.start}}>
+    <article className={className} onClick={onClick}>
+      <div className="lesson-time">
+        <span className="range">{lesson.start}{!lesson.endUnknown && <span><i> – </i>{lesson.end}</span>}</span>
+        {typeNames[lesson.type] && <span className={`tag ${lesson.type}`}>{typeNames[lesson.type]}</span>}
+        {status}{actions}
+      </div>
+      <h3>{cleanTitle(lesson)}</h3>
       {rows.map((row,i)=><div className="teacher-row" key={i}><span>{row.teacher ? <TeacherName name={row.teacher}/> : null}</span>{(row.room || (i===0 && lesson.room)) && <Room room={row.room || lesson.room} note={row.note}/>}</div>)}
       {!rows.length && lesson.room && <div className="teacher-row"><span/><Room room={lesson.room}/></div>}
       {now && <div className="progress" aria-hidden="true"><i style={{'--p':progress.toFixed(3)} as CSSProperties}/></div>}
@@ -182,19 +188,8 @@ function LessonCard({lesson,date,today,clock,change,next,hw,absence,preferredTea
       {check && check.length>0 && <p className="check-note">Возможно, прочитано неточно ({check.join('; ')}). Сверь с PDF.</p>}
       {hw.task && !hw.editing && <button className={`hw-preview ${hw.task.done?'task-done':''}`} onClick={hw.open}>{hw.task.text}</button>}
       {hw.editing && hw.editor}
-  </>;
-  return <LessonAt.Provider value={{date,start:lesson.start}}>{kit?
-    <kit.ScheduleRow className={className} onClick={onClick} start={lesson.start} end={lesson.endUnknown?undefined:lesson.end}
-      title={cleanTitle(lesson)} kind={typeNames[lesson.type]} status={status} actions={actions}>{details}</kit.ScheduleRow>
-    :<article className={className} onClick={onClick}>
-      <div className="lesson-time">
-        <span className="range">{lesson.start}{!lesson.endUnknown && <span><i> – </i>{lesson.end}</span>}</span>
-        {typeNames[lesson.type] && <span className={`tag ${lesson.type}`}>{typeNames[lesson.type]}</span>}
-        {status}{actions}
-      </div>
-      <h3>{cleanTitle(lesson)}</h3>
-      {details}
-    </article>}</LessonAt.Provider>;
+    </article>
+  </LessonAt.Provider>;
 }
 
 export default function Home() {
@@ -213,13 +208,7 @@ export default function Home() {
   const scheduleArea = useRef<HTMLElement>(null);
   // The first visit opens the group window by itself (onboarding.tsx); until a group is picked it cannot be closed.
   const [onboarding,setOnboarding] = useState(needsOnboarding);
-  const kit=useLiquid();
-  const liquidStyle=useLiquidStyle();
-  useEffect(()=>{
-    if(!liquidStyle)return;
-    if(tab==='info')setTab('schedule');
-    if(mapFrom==='info')setMapFrom('schedule');
-  },[liquidStyle,tab,mapFrom]);
+  const kit=useGlassControls();
   const [pickerCourse,setPickerCourse] = useState(course), [groupsOpen,setGroupsOpen] = useState(onboarding);
   const table = useMemo(()=>applyAnnouncedLessons(saved.snapshot.schedule),[saved.snapshot.schedule]);
   const faculty = useMemo(() => readFaculty(saved.snapshot), [saved.snapshot]);
@@ -283,7 +272,7 @@ export default function Home() {
   const glanceLine = glance && (glance.kind==='before' || glance.kind==='break') ? <section className={`glance-line ${glance.kind}`} aria-label="Мой день сейчас">
     <b>{glance.left!=null && (glance.left<60 ? `${glance.left} мин` : `${Math.floor(glance.left/60)}:${String(glance.left%60).padStart(2,'0')}`)}</b>
     <strong>{glance.kind==='before' ? 'до первой пары' : 'до следующей пары'}</strong>
-    <span>{kit?glance.detail.split(' · ')[0]:`· ${glance.detail.split(' · ')[0]}`}</span>
+    <span>{`· ${glance.detail.split(' · ')[0]}`}</span>
   </section> : null;
   function dismissNotices(){const next=[...readNotices,...freshNotices].slice(-30);setReadNotices(next);writeStorage(storageKeys.notices,JSON.stringify(next));}
   async function shareGroup(){
@@ -331,13 +320,9 @@ export default function Home() {
   function lastTime(list:Lesson[]) {
     return list.some(l=>l.endUnknown) ? '?' : list.reduce((e,l)=>l.end>e?l.end:e,'');
   }
-  function hasEvents(d:string){return groupAgenda.some(e=>e.date===d) || eventsOn(groupName,d).length>0;}
   function aboutDay(d:string) {
     const list = lessonsOn(data,d) as Lesson[], first = list.reduce((s,l)=>!s||l.start<s?l.start:s,''), last=lastTime(list);
     const odd = fiit ? weekOf(faculty.term,d)?.odd : undefined;
-    if(kit && !list.length && hasEvents(d)){
-      return <>{formatDate(d)}{!eventsOn(groupName,d).length && ' · По объявлению группы'}</>;
-    }
     return <>{formatDate(d)} · {lessonCount(list.length).toLowerCase()}{first && ` · ${first}–${last}`}{odd!=null && ` · ${odd?'нечётная':'чётная'}`}</>;
   }
 
@@ -385,7 +370,7 @@ export default function Home() {
   const pageDate = (id:string) => id.slice(id.indexOf(':')+1);
   // Drawn pages are reused while nothing they show has changed: turning a day used to redraw the current day and
   // both neighbours (twice, with the deferred neighbours), which froze the day lens for a moment on every turn.
-  const baseDeps = [!!kit, data.hash, groupName, JSON.stringify(faculty.term), today, focus, JSON.stringify(subgroups.selected), JSON.stringify(homework.tasks), JSON.stringify([...absences.marked]), JSON.stringify(groupAgenda),
+  const baseDeps = [data.hash, groupName, JSON.stringify(faculty.term), today, focus, JSON.stringify(subgroups.selected), JSON.stringify(homework.tasks), JSON.stringify([...absences.marked]), JSON.stringify(groupAgenda),
     homework.editing, homework.error, JSON.stringify(recent), faculty.notices.join('|'), checks.map(w=>w.id+w.text).join()].join('§');
   const liveDeps = `${baseDeps}§${clock}§${nextId}§${JSON.stringify(glance)}`;
   const pageCache = useRef(new Map<string,{deps:string; node:React.ReactNode}>());
@@ -404,16 +389,7 @@ export default function Home() {
     const id = absenceId(groupName,date,lesson);
     return <AbsenceButton subject={cleanTitle(lesson)} pressed={absences.marked.has(id)} onToggle={()=>absences.toggle(id)}/>;
   }
-  function eventLines(date:string, sharedSource=false) {
-    if(kit)return [
-      ...eventsOn(groupName,date).map(e=><kit.ScheduleRow key={e.title} className={`event-line ${e.kind}`} title={e.title}/>),
-      ...groupAgenda.filter(e=>e.date===date).map((e,i)=><kit.ScheduleRow key={e.time+e.subject+i}
-        className={`event-line ${e.retake || e.commission ? 'colloquium' : 'credit'}`}
-        start={e.time} end={e.end} kind={announcedType(e)} title={e.subject}>
-        {(!sharedSource || e.room || e.teacher || e.note) &&
-          <small>{[announcedRoom(e),e.teacher,e.note,!sharedSource && 'По объявлению'].filter(Boolean).join(' · ')}</small>}
-      </kit.ScheduleRow>),
-    ];
+  function eventLines(date:string) {
     return [
       ...eventsOn(groupName,date).map(e=><p key={e.title} className={`event-line ${e.kind}`}>{e.title}</p>),
       ...groupAgenda.filter(e=>e.date===date).map(e=><p key={e.time} className={`event-line ${e.retake || e.commission ? 'colloquium' : 'credit'}`}>
@@ -424,7 +400,7 @@ export default function Home() {
   function renderDay(date:string) {
     const list=lessonsOn(data,date) as Lesson[];
     const kind=dayKind(faculty.term,date);
-    const events=eventLines(date,!!kit && !list.length && !eventsOn(groupName,date).length);
+    const events=eventLines(date);
     const items:React.ReactNode[]=[];
     let until='';
     for (const l of list) {
@@ -457,7 +433,7 @@ export default function Home() {
     return <section key={date} className={`week-day ${date===today?'today':''} ${date<today?'past':''} ${off?'off':''}`} aria-label={formatDate(date)} onClick={open}>
       <button className="week-head" onClick={e=>{e.stopPropagation();open();}} aria-label={`${dayNames[weekday(date)]}, ${formatDate(date)}: открыть день`}>
         <b>{date===today ? 'Сегодня' : dayNames[weekday(date)]}</b><span>{formatDate(date,{day:'numeric',month:'short'})}</span>
-        <small>{kit && off && events.length ? null : off || `${lessonCount(list.length)} · ${first}–${last}`}</small>
+        <small>{off || `${lessonCount(list.length)} · ${first}–${last}`}</small>
       </button>
       {events}
       {list.length>0 && <ol className="week-rows">{list.map(l=>{
@@ -533,7 +509,7 @@ export default function Home() {
     <LiveDay selected={selected}>{d=>{const away = view==='week' ? pinned!==null : d!==focus; return <div className="dayhead glass-only">
       <div className="dayhead-text">
         <h1>{view==='day' ? nearOf(d) || dayNames[weekday(d)] : 'Неделя'}</h1>
-        <p>{view==='day' ? aboutDay(d) : <>{weekRange}{!(kit && !shownWeekCount && week.some(hasEvents)) && ` · ${lessonCount(shownWeekCount)}`}{parity!=null && ` · ${parity?'нечётная':'чётная'}`}</>}</p>
+        <p>{view==='day' ? aboutDay(d) : <>{weekRange} · {lessonCount(shownWeekCount)}{parity!=null && ` · ${parity?'нечётная':'чётная'}`}</>}</p>
       </div>
       <Action className="dayhead-back" data-on={away || undefined} tabIndex={away ? 0 : -1} aria-hidden={!away || undefined} onClick={()=>go(focus)}>{focus===today?'Сегодня':'К ближайшим'}</Action>
       {kit?<kit.GlassTabs size="sm" aria-label="Вид расписания" value={view} onValueChange={v=>{setView(v);scrollTo({top:0});}} options={[{value:"day",label:"День"},{value:"week",label:"Неделя"}]}/>: <button className="view-toggle" aria-pressed={view==='week'} onClick={()=>{setView(view==='week'?'day':'week');scrollTo({top:0});}}>{view==='week'?'День':'Неделя'}</button>}

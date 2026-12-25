@@ -1,4 +1,4 @@
-import {Action,useLiquid} from './liquid';
+import {Action,useGlassControls} from './glass-controls';
 import {useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import {ArrowDownUp, LocateFixed, Maximize2, Minus, Plus, Search, Utensils, X} from 'lucide-react';
 import {MapScene, type Mark, type Mode} from '@/components/map-scene';
@@ -46,7 +46,7 @@ function PointChip({label, point, onClear}:{label:string; point:Point|null; onCl
 const area = (p:Point) => p.box ? (p.box[2]-p.box[0])*(p.box[3]-p.box[1]) : 1e9;
 
 export function CampusMap({target, fromHint, children}:{target:string|null; fromHint:string|null; children?:ReactNode}) {
-  const kit=useLiquid();
+  const kit=useGlassControls();
   const [floor, setFloor] = useState(6), [mode, setMode] = useState<Mode>('schema');
   const [query, setQuery] = useState(''), [selected, setSelected] = useState<string|null>(null);
   const [fromKey, setFrom] = useState<string|null>(null), [toKey, setTo] = useState<string|null>(null), [special, setSpecial] = useState<Route|null>(null);

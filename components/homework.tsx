@@ -1,4 +1,4 @@
-import {Action,useLiquid} from './liquid';
+import {Action,useGlassControls} from './glass-controls';
 import {useEffect,useRef,useState} from 'react';
 import {NotebookPen,Check} from 'lucide-react';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from './ui/dialog';
@@ -31,7 +31,7 @@ export function HomeworkEditor({task,onSave,onToggle,onClose,error}:{task:Task;o
   const [text,setText]=useState(task.text);
   const area=useRef<HTMLTextAreaElement>(null);
   useEffect(()=>{area.current?.focus();setTimeout(()=>area.current?.scrollIntoView({block:'center',behavior:'smooth'}),250);},[]);
-  const kit=useLiquid();
+  const kit=useGlassControls();
   function done(){if(onSave({...task,text}))onClose();}
   return <div className="homework-editor">
     <textarea ref={area} aria-label="Домашнее задание" rows={3} maxLength={4000} value={text} onChange={e=>setText(e.target.value)} placeholder="Что задали…" onKeyDown={e=>{if(e.key==='Escape')onClose();}}/>

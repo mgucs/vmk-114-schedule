@@ -1,4 +1,4 @@
-import {useLiquid} from './liquid';
+import {useGlassControls} from './glass-controls';
 import {useMemo, useState} from 'react';
 import {ChevronLeft, ChevronRight} from 'lucide-react';
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from './ui/dialog';
@@ -29,7 +29,7 @@ function Stats({table, term, group, today, clock, streams}:{table:Table; term:Te
   const [week, setWeek] = useState(() => weekDates(today)[0]);
   const [shown, setShown] = useState(group);
   const [stream, setStream] = useState('');
-  const kit=useLiquid();
+  const kit=useGlassControls();
   const [onlyDiff, setOnlyDiff] = useState(true);
   const dates = useMemo(() => span==='week' ? weekDates(week) : termDates(table, term), [span, week, table, term]);
   const data = useMemo(() => courseCounts(table, term, dates, {date:today, clock}) as {groups:string[]; subjects:string[]; counts:Record<string,Record<string,Row>>}, [table, term, dates, today, clock]);

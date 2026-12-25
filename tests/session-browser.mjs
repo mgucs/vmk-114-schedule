@@ -9,7 +9,7 @@ try {
   page.setDefaultTimeout(7500);
   await page.clock.setFixedTime(new Date('2026-12-13T10:00:00Z'));
   await page.goto(base+'?g=114');
-  await page.getByRole('navigation',{name:'Разделы'}).getByText('Сессия').tap();
+  await page.getByRole('navigation',{name:'Разделы'}).getByRole('tab',{name:'Сессия'}).tap();
   const bar=page.getByRole('tablist',{name:'Расписание сессии'});
   const panel=page.getByRole('tabpanel');
   const expectPage=async label=>{
@@ -26,7 +26,7 @@ try {
     const touch=(type,touchPoints=[])=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
     await touch('touchStart',[{x,y}]);
     for(let i=1;i<=10;i++)await touch('touchMove',[{x:x+dx*i/10,y:y+dy*i/10}]);
-    if(!dy){
+    if(!dy && y>(await bar.boundingBox()).y+45){
       assert(await page.locator('.session-pager').evaluate(el=>el.hasAttribute('data-dragging')));
       assert.equal(await bar.locator('canvas').count(),0);
     }
@@ -34,7 +34,7 @@ try {
   }
   await expectPage('Зачёты');
   assert.equal(await bar.locator('canvas').count(),0);
-  assert.equal(await bar.locator('.session-glass').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)');
+  await bar.locator('[part=lens]').waitFor({state:'attached'});
   const room=await panel.locator('.agenda-room').first().boundingBox();
   await swipe(room.x+5,room.y+6,-190);
   await expectPage('Экзамены');
@@ -52,8 +52,8 @@ try {
   const y=pos.y+pos.height/2;
   await touch('touchStart',[{x:pos.x+pos.width/2,y}]);
   await touch('touchMove',[{x:pos.x+pos.width*.8,y:y+26}]);
-  await page.waitForFunction(()=>+document.querySelector('.session-pager')?.style.getPropertyValue('--position')>1.8);
-  assert((await page.locator('.session-lens').boundingBox()).x>pos.x+pos.width*.55);
+  await page.waitForFunction(()=>document.querySelector('.session-controls glass-segment[value="2"]')?.hasAttribute('data-current'));
+  assert((await bar.locator('[part=lens]').boundingBox()).x>pos.x+pos.width*.55);
   await touch('touchCancel');
   await expectPage('Экзамены');
   await page.waitForFunction(()=>!document.querySelector('[data-glass-moving],[data-pressed],[data-dragging]'),null,{timeout:650});
@@ -68,7 +68,8 @@ try {
   await expectPage('Экзамены');
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.emulateMedia({reducedMotion:'reduce'});
-  await bar.locator('canvas').waitFor({state:'detached'});
+  await page.locator('.session-switch').waitFor();
+  await bar.getByRole('tab',{selected:true}).focus();
   await page.keyboard.press('Home');
   await expectPage('Зачёты');
   assert.equal(await page.locator('.session-lens').evaluate(el=>getComputedStyle(el).transitionDuration),'0s');

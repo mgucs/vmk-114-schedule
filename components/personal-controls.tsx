@@ -1,4 +1,4 @@
-import {Action} from '@/components/liquid';
+import {Action} from '@/components/glass-controls';
 import type {announcedSession} from '../lib/announced-credits.mjs';
 import {lazy,useEffect,useState} from 'react';
 import {Palette} from 'lucide-react';
@@ -11,9 +11,7 @@ const ThemeSettings=lazy(()=>import('./personal').then(m=>({default:m.ThemeSetti
 const CalendarExport=lazy(()=>import('./personal').then(m=>({default:m.CalendarExport})));
 const loadStyle=()=>{const s=readStorage(storageKeys.style);return STYLES.some(x=>x[0]===s)?s!:'glass';};
 function applyStyle(style:string){
-  const root=document.documentElement;
-  root.dataset.style=style==='liquid'?'glass':style;
-  root.toggleAttribute('data-liquid',style==='liquid');
+  document.documentElement.dataset.style=style;
 }
 function applyTheme(choice:string,style=loadStyle()){
   const name=choice==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'midnight':'snow'):choice;
@@ -38,6 +36,8 @@ export function ThemeButton() {
   const [style,pickStyle]=useStyleChoice();
   const [open,setOpen]=useState(false);
   useEffect(()=>{
+    // Legacy Liquid Glass resolves to glass in both loadStyle and index.html.
+    if(readStorage(storageKeys.style)==='liquid')writeStorage(storageKeys.style,'glass');
     applyTheme(choice,style);
     if(choice!=='auto')return;
     const media=matchMedia('(prefers-color-scheme: dark)'),follow=()=>applyTheme('auto',style);

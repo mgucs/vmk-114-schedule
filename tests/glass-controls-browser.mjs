@@ -8,22 +8,24 @@ try {
   page.on('pageerror',e=>errors.push(e.message));
   page.setDefaultTimeout(15000);
   await page.clock.setFixedTime(new Date('2026-12-13T10:00:00Z'));
+  await page.addInitScript(()=>{
+    if(!localStorage.getItem('vmk114-style')) {
+      localStorage.setItem('vmk114-style','liquid');
+      localStorage.setItem('vmk114-shade','62');
+    }
+  });
   await page.goto(base+'?g=114');
   const dock=page.getByRole('navigation',{name:'Разделы'});
-  const style=async (name,key)=>{
-    await page.getByRole('button',{name:'Оформление',exact:true}).tap();
-    await page.getByRole('option',{name,exact:true}).click();
-    await page.waitForFunction(k=>localStorage.getItem('vmk114-style')===k,key);
-    if(key==='liquid')await page.locator('.settings-sheet glass-slider').first().waitFor({state:'attached'});
-    else await page.locator('.settings-sheet input[type=range]').waitFor();
-    await page.keyboard.press('Escape');
-    await page.getByRole('dialog').waitFor({state:'hidden'});
-  };
-  await dock.getByText('Полезное').tap();
-  await style('Liquid Glass','liquid');
-  await page.locator('.pager > .current .lesson.k-list-item').first().waitFor();
-  assert.equal(await dock.getByRole('tab').count(),3);
-  assert.equal(await dock.getByText('Полезное').count(),0);
+  await dock.locator('glass-tab-bar [part=lens]').waitFor({state:'attached'});
+  assert.equal(await page.locator('html').getAttribute('data-style'),'glass');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('vmk114-style')),'glass');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('vmk114-shade')),'62');
+  assert.equal(await page.locator('[data-liquid],.k-list-item').count(),0);
+  assert.equal(await dock.getByRole('tab').count(),4);
+  await dock.getByRole('tab',{name:'Полезное'}).tap();
+  await page.getByRole('heading',{name:'Полезное',exact:true}).first().waitFor();
+  await dock.getByRole('tab',{name:'Расписание'}).tap();
+  await page.locator('.pager > .current article.lesson .lesson-time').first().waitFor();
   assert.equal(await page.locator('.shell canvas').count(),0);
   assert.equal(await page.locator('.week-strip .current .day-button strong').count(),7);
   assert.equal(await dock.locator('glass-tab-bar [part=lens]').count(),1);
@@ -65,19 +67,27 @@ try {
   // Release immediately. A quick flick must commit the target even when the spring is still catching up.
   await touch('touchEnd');
   await switcher.getByRole('tab',{name:'Экзамены',selected:true}).waitFor();
-  await page.locator('.liquid-session [role=tabpanel]:not([inert]) > .agenda-days .agenda-head').filter({hasText:'Январь'}).first().waitFor();
+  await page.locator('.session-pager [role=tabpanel]:not([inert]) > .agenda-days .agenda-head').filter({hasText:'Январь'}).first().waitFor();
   await page.getByRole('button',{name:'Билеты',exact:true}).tap();
   await page.locator('.exam-question-subject summary').first().tap();
   await page.locator('.exam-question-subject details[open] ol').first().waitFor();
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-  await style('Стекло','glass');
+  await page.getByRole('button',{name:'Оформление',exact:true}).tap();
+  await page.locator('.settings-sheet glass-slider').waitFor();
+  const scheme=await page.locator('.settings-sheet glass-segmented').boundingBox();
+  assert(Math.abs(scheme.x*2+scheme.width-page.viewportSize().width)<2,'scheme switch is centered');
+  assert.equal(await page.getByRole('option',{name:'Liquid Glass',exact:true}).count(),0);
+  await page.getByRole('option',{name:'Карточки',exact:true}).click();
+  await page.waitForFunction(()=>localStorage.getItem('vmk114-style')==='cards');
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({state:'hidden'});
   await page.getByRole('tab',{name:'Экзамены',selected:true}).waitFor();
   assert.equal(await dock.getByRole('button').count(),4);
   assert.equal(await dock.locator('button[data-on]').innerText(),'Сессия');
   assert.equal(await page.locator('[data-glass-host] canvas').count(),0);
   assert.equal(await page.locator('glass-tab-bar,glass-segmented').count(),0);
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--glass-accent')),'');
-  assert.equal(await page.locator('html[data-liquid-kit]').count(),0);
+  assert.equal(await page.locator('html[data-glass-controls]').count(),0);
   assert.deepEqual(errors,[]);
-  console.log('PASS optional Liquid Glass, three sections, months, accordion and return to plain tabs');
+  console.log('PASS migration to Стекло, four sections, months, accordion and return to plain tabs');
 }finally{await browser.close();}

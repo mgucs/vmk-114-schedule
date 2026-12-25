@@ -1,4 +1,4 @@
-import {Action} from '@/components/liquid';
+import {Action} from '@/components/glass-controls';
 import {useEffect, useState} from 'react';
 
 declare const __APP_DATE__: string;

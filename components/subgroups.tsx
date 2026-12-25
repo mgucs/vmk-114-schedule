@@ -1,4 +1,4 @@
-import {Action} from '@/components/liquid';
+import {Action} from '@/components/glass-controls';
 import {readSubgroups,writeSubgroups} from '../lib/storage.mjs';
 import {useEffect,useState} from 'react';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from './ui/dialog';

@@ -1,4 +1,4 @@
-import {useLiquid,useLiquidStyle} from './liquid';
+import {useGlassControls} from './glass-controls';
 import {useLayoutEffect,useRef} from 'react';
 import {BookOpen,CalendarClock,CalendarRange,GraduationCap} from 'lucide-react';
 
@@ -11,8 +11,7 @@ export const sectionIndex=(s:Section)=>items.findIndex(i=>i[0]===s);
 // the section opens a frame later, so drawing the section cannot hold the lens back. No dragging along the bar: it was
 // where both the jumps and the stutter came from.
 export function SectionTabs({value,onChange}:{value:Section;onChange:(value:Section)=>void}) {
-  const visible=useLiquidStyle()?items.slice(0,3):items;
-  const kit=useLiquid();
+  const kit=useGlassControls();
   const index=sectionIndex(value);
   const nav=useRef<HTMLElement>(null),lens=useRef<HTMLSpanElement>(null);
   const shown=useRef(-1);
@@ -32,10 +31,10 @@ export function SectionTabs({value,onChange}:{value:Section;onChange:(value:Sect
     requestAnimationFrame(()=>setTimeout(()=>onChange(name)));
   }
   if(kit)return <kit.GlassTabs navigation aria-label="Разделы" value={value} onValueChange={onChange}
-    options={visible.map(([name,label])=>({value:name,label}))}/>;
+    options={items.map(([name,label])=>({value:name,label}))}/>;
   return <nav ref={nav} className="tabs dock" aria-label="Разделы"
-    onKeyDown={e=>{const keys=['ArrowLeft','ArrowRight','Home','End'];if(!keys.includes(e.key))return;e.preventDefault();e.stopPropagation();const last=visible.length-1,n=e.key==='Home'?0:e.key==='End'?last:(index+(e.key==='ArrowRight'?1:last))%visible.length;pick(n);e.currentTarget.querySelectorAll('button')[n].focus();}}>
-    <span className="dock-lens" ref={lens} style={{width:"calc((100% - 12px) / "+visible.length+")"}} aria-hidden="true"/>
-    {visible.map(([name,label,Icon],i)=><button key={name} aria-pressed={value===name} onClick={()=>pick(i)}><Icon strokeWidth={1.8}/><span>{label}</span></button>)}
+    onKeyDown={e=>{const keys=['ArrowLeft','ArrowRight','Home','End'];if(!keys.includes(e.key))return;e.preventDefault();e.stopPropagation();const last=items.length-1,n=e.key==='Home'?0:e.key==='End'?last:(index+(e.key==='ArrowRight'?1:last))%items.length;pick(n);e.currentTarget.querySelectorAll('button')[n].focus();}}>
+    <span className="dock-lens" ref={lens} style={{width:"calc((100% - 12px) / "+items.length+")"}} aria-hidden="true"/>
+    {items.map(([name,label,Icon],i)=><button key={name} aria-pressed={value===name} onClick={()=>pick(i)}><Icon strokeWidth={1.8}/><span>{label}</span></button>)}
   </nav>;
 }

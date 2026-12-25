@@ -93,9 +93,9 @@ try {
   await page.locator('.campus-map').waitFor();
   await page.getByLabel('Поиск на карте').fill('диетка');
   await page.getByRole('option',{name:/Диетка/}).first().click();
-  await btn('3D').click();
+  await page.getByRole('tab',{name:'3D',exact:true}).click();
   await page.locator('.scene-view[data-model-ready=true]').waitFor();
-  await btn('PDF').click();
+  await page.getByRole('tab',{name:'PDF',exact:true}).click();
   await page.waitForFunction(async()=> (await (await caches.open('vmk114-optional-v1')).keys()).some(r=>r.url.includes('.jpg')&&!r.url.includes('f1.jpg')));
   await page.locator('.map-back').click();
   const model=requests.find(n=>n.endsWith('.glb')), plan=requests.find(n=>n.endsWith('.jpg')&&n.startsWith('map/'));
@@ -120,9 +120,9 @@ try {
   await page.keyboard.press('Escape');
   await pdf();
   assert.deepEqual(await checkMap(),sizes);
-  await page.getByRole('navigation').getByRole('button',{name:'Сессия'}).click();
+  await page.getByRole('navigation').getByRole('tab',{name:'Сессия'}).click();
   await page.getByText(/Раздел не загрузился/).waitFor();
-  await page.getByRole('navigation').getByRole('button',{name:'Расписание'}).click();
+  await page.getByRole('navigation').getByRole('tab',{name:'Расписание'}).click();
   await current.locator('.lesson.current').waitFor();
   console.log('PASS on-demand models, plans and PDF.js, offline reload and unavailable section recovery');
 

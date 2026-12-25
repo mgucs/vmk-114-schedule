@@ -1,5 +1,5 @@
 import {useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode} from 'react';
-import {useLiquid} from './liquid';
+import {useGlassControls} from './glass-controls';
 import './session-pager.css';
 
 export type SessionPage = {label:string; content:ReactNode};
@@ -13,7 +13,7 @@ export function SessionPager({pages,initial=0}:{pages:SessionPage[];initial?:num
   const windowRef = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture|null>(null);
   const id = useId();
-  const kit=useLiquid();
+  const kit=useGlassControls();
   const last = pages.length-1;
   const clamp = (n:number) => Math.max(0,Math.min(last,n));
 
@@ -97,7 +97,7 @@ export function SessionPager({pages,initial=0}:{pages:SessionPage[];initial?:num
 
   if(!pages.length)return null;
   if(!last)return <div className="agenda">{pages[0].content}</div>;
-  return <div className={kit?'agenda session-pager liquid-session':'agenda session-pager'} style={{'--count':pages.length,'--selected':index} as CSSProperties}
+  return <div className="agenda session-pager" style={{'--count':pages.length,'--selected':index} as CSSProperties}
     onPointerDown={start} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={e=>{if(e.target===e.currentTarget)finish(e);}}>
     {kit ? <kit.GlassTabs size="lg" aria-label="Расписание сессии" value={String(index)} panelId={id}
       options={pages.map(({label},i)=>({label,value:String(i)}))} onValueChange={v=>setIndex(Number(v))}/>

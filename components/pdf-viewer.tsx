@@ -1,4 +1,4 @@
-import {Action} from '@/components/liquid';
+import {Action} from '@/components/glass-controls';
 import {useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Download, Minus, Plus, X} from 'lucide-react';

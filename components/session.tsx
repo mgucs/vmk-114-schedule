@@ -1,4 +1,4 @@
-import {Action,useLiquid} from './liquid';
+import {Action} from './glass-controls';
 import {isCurrent} from '@/lib/session-state';
 import {useState, type ReactNode} from 'react';
 import {ArrowDown, ArrowUpRight, BookOpen, Clock3, MapPin, Snowflake, Sun} from 'lucide-react';
@@ -79,7 +79,6 @@ function AgendaDays({entries,today,room,teacher,label,archived=false}:Pick<Props
 }
 
 function SessionHeader({year,season,questions=false}:{year:number; season:string; questions?:boolean}) {
-  const kit=useLiquid();
   const SeasonIcon = season==='winter' ? Snowflake : Sun;
   function showQuestions(){
     const heading=document.getElementById('exam-questions-title');
@@ -90,7 +89,7 @@ function SessionHeader({year,season,questions=false}:{year:number; season:string
     <div><h1 className="session-title">Сессия</h1>
       <p><SeasonIcon size={15} aria-hidden="true"/>{cap(short[season] || season)} {year}/{String(year+1).slice(-2)}</p>
     </div>
-    {questions && <button className="session-books" onClick={showQuestions}><BookOpen size={16}/>Билеты{!kit && <ArrowDown size={14}/>}</button>}
+    {questions && <button className="session-books" onClick={showQuestions}><BookOpen size={16}/>Билеты<ArrowDown size={14}/></button>}
   </header>;
 }
 

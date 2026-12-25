@@ -1,4 +1,4 @@
-import {Action,useLiquid} from './liquid';
+import {Action,useGlassControls} from './glass-controls';
 import {isFiit} from '../lib/schedule-model.mjs';
 import {memo, useMemo, useRef, useState} from 'react';
 import {ChevronLeft, ChevronRight} from 'lucide-react';
@@ -100,7 +100,7 @@ const Month = memo(function Month({month, i, count, look, weeks, past, events, t
 // dataKey changes when the saved timetable does (the days' look is kept until then).
 export function TermCalendar({term, sessions, group, today, academicYear, classesOn, openDay, dataKey}:{term:Term; sessions:Session[]; group:string; today:string; academicYear:number;
   classesOn:(date:string)=>number; openDay:(date:string)=>void; dataKey:string}) {
-  const kit=useLiquid();
+  const kit=useGlassControls();
   const [year, setYear] = useState(academicYear);
   const past = year < academicYear;
   const [selected, setSelected] = useState(today);

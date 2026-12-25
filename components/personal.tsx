@@ -1,4 +1,4 @@
-import {Action,useLiquid} from './liquid';
+import {Action,useGlassControls} from './glass-controls';
 import type {announcedSession} from '../lib/announced-credits.mjs';
 import React,{useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {CalendarPlus} from 'lucide-react';
@@ -10,7 +10,7 @@ import {LIQUID_DEFAULT,applyLiquid,loadLiquid} from '../lib/liquid.mjs';
 
 // «Жидкое стекло»: matte ↔ clear, applied live while the thumb moves and saved when it is let go.
 export function LiquidSlider(){
-  const kit=useLiquid();
+  const kit=useGlassControls();
   const [value,setValue]=useState(loadLiquid);
   // The thumb moves with React's state; the photo follows through one variable on the wallpaper (lib/liquid.mjs).
   const change=(v:number)=>{setValue(v);applyLiquid(v);};
@@ -35,7 +35,7 @@ export function ThemeSettings({choice,pick,style,pickStyle,setOpen}:Sheet & {
   choice:string;pick:(value:string)=>void;style:string;pickStyle:(value:string)=>void;
 }){
   // Dark / light / system: the dial shows only that scheme's themes. Switching the scheme puts on its МГУ theme.
-  const kit=useLiquid();
+  const kit=useGlassControls();
   const schemeOf=(c:string)=>c==='auto'?'auto':(THEMES.find(t=>t[0]===c)?.[2]||'dark');
   const [scheme,setScheme]=useState(()=>schemeOf(choice));
   function chooseScheme(next:'dark'|'light'|'auto'){setScheme(next);if(next==='auto')pick('auto');else if(schemeOf(choice)!==next)pick(next==='dark'?'msu':'msu-light');}
@@ -54,7 +54,7 @@ export function ThemeSettings({choice,pick,style,pickStyle,setOpen}:Sheet & {
         ? <p className="dial-name">Как в системе</p>
         : <><Dial key={scheme} className="theme-dial" label="Тема" items={themeItems} value={choice} onPick={pick}/>
           <p className="dial-name">{THEMES.find(t=>t[0]===choice)?.[1]||''}</p></>}
-      {(style==='glass'||style==='liquid') && <LiquidSlider/>}
+      {style==='glass' && <LiquidSlider/>}
     </DialogContent></Dialog>
   </>;
 }
