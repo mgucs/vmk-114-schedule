@@ -1,81 +1,111 @@
-// Capsule optics adapted from @zakisheriff/liquid-glass 4.2.0 (LensTrack,
-// tabbar cut). MIT, Zaki Sheriff, see public/dock-lens-LICENSE.txt.
-// Sample the tab strip directly. Even on WebKit this is an ordinary SVG
-// filter, independent of support for SVG in backdrop-filter.
-const scale=48;
+import {tabProgram} from '@/vendor/tabbar-lens';
 
-function displacement(width:number,height:number){
-  const canvas=document.createElement('canvas');
-  canvas.width=width*2;
-  canvas.height=height*2;
-  const ctx=canvas.getContext('2d');
+// paintOptions from bilalgursen/liquid-glass, glass-lens.tsx (2107a389).
+// MIT, public/liquid-glass-LICENSE.txt. Pack both ink layers together.
+// Our Phosphor icons are single paths, so no SVG downloads or decoding.
+function raster(bar:HTMLElement,renderer:NonNullable<ReturnType<typeof tabProgram>>){
+  const range=document.createRange();
+  const rect=bar.getBoundingClientRect();
+  const width=bar.offsetWidth,height=bar.offsetHeight;
+  const tabs=Array.from(bar.querySelectorAll('glass-tab'));
+  if(!width || !height || tabs.length!==3)return;
+  const dpr=Math.min(3,Math.max(2,window.devicePixelRatio));
+  const source=document.createElement('canvas');
+  source.width=Math.round(width*dpr);
+  source.height=Math.round(height*dpr)*2;
+  const ctx=source.getContext('2d');
   if(!ctx)return;
-  const image=ctx.createImageData(canvas.width,canvas.height);
-  const radius=height/2,bezel=17,magnify=1-1/1.09;
-  for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
-    const px=(x+.5)/2-width/2,py=(y+.5)/2-radius;
-    const edgeX=Math.max(0,Math.abs(px)-(width/2-radius));
-    const distance=Math.hypot(edgeX,py);
-    const depth=radius-distance;
-    if(depth<=0)continue;
-    const bend=depth<bezel ? -.41*bezel*(1-depth/bezel)**2/distance : 0;
-    const dx=Math.sign(px)*edgeX*bend-px*magnify;
-    const dy=py*(bend-magnify);
-    const i=4*(y*canvas.width+x);
-    image.data[i]=127.5+255*dx/scale;
-    image.data[i+1]=127.5+255*dy/scale;
-    // Taper at the rim so a moving stroke never disappears in one pixel.
-    image.data[i+3]=255*Math.min(1,depth/3);
+  const style=getComputedStyle(bar);
+  const colors=[style.color,style.getPropertyValue('--glass-tab-selected').trim()];
+  const centers:number[]=[];
+  for(const tab of tabs){
+    const icons=tab.querySelectorAll<SVGSVGElement>('.dock-glyph svg');
+    const label=tab.querySelector<HTMLElement>('.dock-label');
+    if(icons.length!==2 || !label)return;
+    range.selectNodeContents(label);
+    const icon=icons[0].getBoundingClientRect(),box=range.getBoundingClientRect();
+    const cx=icon.left+icon.width/2-rect.left;
+    centers.push(cx);
+    const font=getComputedStyle(label);
+    for(const [row,svg] of icons.entries()){
+      const path=svg.querySelector('path')?.getAttribute('d');
+      if(!path)return;
+      ctx.setTransform(dpr,0,0,dpr,0,row*source.height/2);
+      ctx.fillStyle=colors[row];
+      ctx.font=font.fontStyle+' '+font.fontWeight+' '+font.fontSize+' '+font.fontFamily;
+      ctx.letterSpacing=font.letterSpacing==='normal'?'0px':font.letterSpacing;
+      ctx.textAlign='left';
+      ctx.textBaseline='alphabetic';
+      const text=label.textContent??'';
+      const mt=ctx.measureText(text);
+      const ascent=mt.fontBoundingBoxAscent,descent=mt.fontBoundingBoxDescent;
+      const base=Number.isFinite(ascent+descent)?(box.height+ascent-descent)/2:box.height*.8;
+      ctx.fillText(text,box.left-rect.left,box.top-rect.top+base);
+      ctx.translate(icon.left-rect.left,icon.top-rect.top);
+      ctx.scale(icon.width/svg.viewBox.baseVal.width,icon.height/svg.viewBox.baseVal.height);
+      ctx.fill(new Path2D(path));
+    }
   }
-  ctx.putImageData(image,0,0);
-  return canvas.toDataURL();
+  return renderer.upload(source,width,height,centers);
 }
 
 export function dockLens(shadow:ShadowRoot){
-  const slot=shadow.querySelector('slot')!;
+  const bar=shadow.host as HTMLElement;
   const strip=document.createElement('span');
-  strip.style.cssText='display:flex;position:absolute;inset:0;padding:inherit;z-index:1;contain:paint';
+  strip.style.cssText='display:flex;position:absolute;inset:0;padding:inherit;z-index:1';
+  const slot=shadow.querySelector('slot')!;
   slot.replaceWith(strip);
   strip.append(slot);
 
-  const defs=document.createElementNS('http://www.w3.org/2000/svg','svg');
-  defs.style.cssText='position:absolute;width:0;height:0;pointer-events:none';
-  defs.setAttribute('aria-hidden','true');
-  // WebKit caches feImage coordinates. Pad the map to strip size before
-  // offsetting it, then fill the exposed side with neutral displacement.
-  defs.innerHTML=`
-    <filter id="dock-optics" color-interpolation-filters="sRGB" filterUnits="objectBoundingBox"
-            x="0" y="0" width="100%" height="100%">
-      <feFlood flood-color="#808080" result="flat"/>
-      <feImage x="0" y="0" preserveAspectRatio="none" result="glass"/>
-      <feMerge result="padded"><feMergeNode in="flat"/><feMergeNode in="glass"/></feMerge>
-      <feOffset in="padded" result="lens"/>
-      <feMerge result="map"><feMergeNode in="flat"/><feMergeNode in="lens"/></feMerge>
-      <feDisplacementMap in="SourceGraphic" in2="map" xChannelSelector="R" yChannelSelector="G" scale="0"/>
-    </filter>`;
-  shadow.append(defs);
-  const map=defs.querySelector('feImage')!;
-  const position=defs.querySelector('feOffset')!;
-  const warp=defs.querySelector('feDisplacementMap')!;
-  let width=0,height=0,active=false,prevX=NaN,prevLift=NaN;
-  return (x:number,y:number,w:number,h:number,lift:number)=>{
-    if(width!==w || height!==h){
-      width=w; height=h; prevX=NaN;
-      map.setAttribute('width',String(w));
-      map.setAttribute('height',String(h));
-      map.setAttribute('y',String(y-h/2));
-      const src=displacement(w,h);
-      if(src)map.setAttribute('href',src);
+  const canvas=document.createElement('canvas');
+  canvas.setAttribute('aria-hidden','true');
+  canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none';
+  let renderer:ReturnType<typeof tabProgram>,ready=false;
+  function rest(){
+    if(!canvas.parentNode)return;
+    canvas.remove();
+    strip.style.opacity='';
+  }
+  function refresh(){
+    rest();
+    ready=false;
+    try{
+      renderer??=tabProgram(canvas);
+      ready=!!renderer && !!raster(bar,renderer);
+    }catch{
+      // The kit's native magnification remains available without WebGL.
+      renderer?.destroy();
+      renderer=undefined;
     }
-    const raised=lift>.01;
-    if(active!==raised){
-      strip.style.filter=raised?'url(#dock-optics)':'';
-      active=raised;
+  }
+  const resize=new ResizeObserver(refresh);
+  resize.observe(bar);
+  const theme=new MutationObserver(refresh);
+  theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-scheme']});
+  function lost(e:Event){
+    e.preventDefault();
+    rest();
+    ready=false;
+    renderer=undefined;
+  }
+  canvas.addEventListener('webglcontextlost',lost);
+  canvas.addEventListener('webglcontextrestored',refresh);
+  return {
+    draw(x:number,y:number,w:number,h:number,sx:number,sy:number,lift:number){
+      if(!renderer || !ready)return false;
+      if(lift<.015){rest();return true;}
+      if(!renderer.render(x,y,w*sx,h*sy,lift)){rest();return false;}
+      if(!canvas.parentNode){shadow.append(canvas);strip.style.opacity='0';}
+      return true;
+    },
+    destroy(){
+      canvas.removeEventListener('webglcontextlost',lost);
+      canvas.removeEventListener('webglcontextrestored',refresh);
+      theme.disconnect();
+      resize.disconnect();
+      rest();
+      renderer?.destroy();
+      strip.replaceWith(slot);
     }
-    if(!raised)return;
-    if(prevX!==x)position.setAttribute('dx',(x-w/2).toFixed(2));
-    const strength=Math.min(1,lift);
-    if(prevLift!==strength)warp.setAttribute('scale',(scale*strength).toFixed(2));
-    prevX=x; prevLift=strength;
   };
 }

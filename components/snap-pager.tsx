@@ -17,9 +17,9 @@ const Slide = memo(function Slide({active, children}:{active:boolean; children:R
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // `keep`: a page drawn ahead all the time (today's), so «Сегодня» jumps to a page that is already there.
-export function SnapPager({count, index, render, onSettle, onPeek, handle, className, near = 1, keep, label}:{count:number; index:number;
+export function SnapPager({count, index, render, onSettle, onPeek, handle, className, near = 1, keep, label, alignOnIdle=false}:{count:number; index:number;
   render:(i:number)=>ReactNode; onSettle:(i:number)=>void; onPeek?:(i:number)=>void; handle?:RefObject<PagerHandle|null>;
-  className:string; near?:number; keep?:number; label?:string}) {
+  className:string; alignOnIdle?:boolean; near?:number; keep?:number; label?:string}) {
   const scroller = useRef<HTMLDivElement>(null);
   const shown = useRef(index);          // the page the scroller rests on or is heading to
   const settle = useRef(onSettle); settle.current = onSettle;
@@ -36,7 +36,11 @@ export function SnapPager({count, index, render, onSettle, onPeek, handle, class
   const reported = useRef<number[]>([]);
   // The width is read once and kept (ResizeObserver below): reading it in every scroll event forced a layout there.
   const wide = useRef(0);
-  const width = () => wide.current || (wide.current = scroller.current?.clientWidth || 0) || 1;
+  // A fractional slide width rounded to clientWidth drifts by tens of pixels
+  // by December. Measure one actual slide, only on mount and resize.
+  const measure = (el:HTMLElement) => (alignOnIdle && el.firstElementChild?.getBoundingClientRect().width) || el.clientWidth;
+  const width = () => wide.current || (wide.current = scroller.current ? measure(scroller.current) : 0) || 1;
+  const checkLater=useRef<(() => void)|null>(null);
 
   // A move of ours (a tap, an arrow, «Сегодня», the strip following the days): a neighbour glides in, a far page is
   // shown at once (gliding past empty boxes would only flash). The fling and the snap after a swipe run for about half
@@ -56,6 +60,7 @@ export function SnapPager({count, index, render, onSettle, onPeek, handle, class
     }
     shown.current = i; peeked.current = i; gliding.current = true; reported.current = [];
     el.scrollTo({left:i * width(), behavior:glide && !calm() ? 'smooth' : 'auto'});
+    if (alignOnIdle) checkLater.current?.();
   }
   const mounted = useRef(false);
   useLayoutEffect(() => {
@@ -74,13 +79,28 @@ export function SnapPager({count, index, render, onSettle, onPeek, handle, class
   useLayoutEffect(() => {
     const el = scroller.current; if (!el) return;
     let timer = 0;
-    function done() {
+    function later(){
       clearTimeout(timer);
-      if (down.current) return;                                // the finger still holds the pages
-      const w = width(), i = Math.round(el!.scrollLeft / w);
-      const off = el!.scrollLeft - i * w;
-      if (Math.abs(off) > 3) return;                           // still between pages (a fling running)
-      if (Math.abs(off) > .5) el!.scrollLeft = i * w;          // an interrupted glide stopped a pixel or two short
+      timer=window.setTimeout(()=>done(true),alignOnIdle ? 150 : 120);
+    }
+    checkLater.current=later;
+    function done(idle=false) {
+      clearTimeout(timer);
+      if (down.current) return;
+      const w=width(), x=el!.scrollLeft;
+      const nearest=Math.round(x/w);
+      // An interrupted WebKit snap can end between days. Finish a tap at
+      // its requested date, a swipe on the nearest day. Never fight a live
+      // gesture or trust scrollend alone when a previous fling is ending.
+      const i=alignOnIdle
+        ? gliding.current ? shown.current : Math.max(0,Math.min(el!.children.length-1,nearest))
+        : nearest;
+      const off=x-i*w;
+      if(Math.abs(off)>3){
+        if(!alignOnIdle)return;
+        if(!idle){later();return;}
+      }
+      if(Math.abs(off)>.5)el!.scrollTo({left:i*w,behavior:'instant'});
       gliding.current = false; moving.current = false;
       if (peeked.current !== i) { peeked.current = i; peek.current?.(i); setPassing(i); }
       if (i !== shown.current) { shown.current = i; reported.current.push(i); settle.current(i); }
@@ -93,23 +113,25 @@ export function SnapPager({count, index, render, onSettle, onPeek, handle, class
       const w = width(), x = el.scrollLeft, i = Math.round(x / w);
       if (!gliding.current && i !== peeked.current) { peeked.current = i; peek.current?.(i); setPassing(i); }
       if (!down.current && Math.abs(x - i * w) < .5 && i !== shown.current) { done(); return; }
-      timer = window.setTimeout(done, 120);
+      later();
     };
     // A finger on the pages takes over from our glide: from here on, what it passes is reported again.
     const touch = () => { gliding.current = false; down.current = true; if (frozen.current) thaw(); };
     // A finger lifted where the pages already rest sends no scroll events: end the scroll here.
-    const lift = () => { down.current = false; if (moving.current) { clearTimeout(timer); timer = window.setTimeout(done, 120); } };
+    const lift = () => { down.current = false; if (moving.current || alignOnIdle) later(); };
+    const ended = () => done();
     el.addEventListener('touchstart', touch, {passive:true});
     el.addEventListener('touchend', lift, {passive:true});
     el.addEventListener('touchcancel', lift, {passive:true});
     el.addEventListener('scroll', scroll, {passive:true});
-    el.addEventListener('scrollend', done);
+    el.addEventListener('scrollend', ended);
     // A new width (rotation, a wider window): stay on the same page. Only the width: the height changes with every
     // day drawn, and putting the pages back then cut a glide short or pulled them from under a finger.
-    const resize = new ResizeObserver(() => { const w = el.clientWidth; if (w && w !== wide.current) { wide.current = w; el.scrollLeft = shown.current * w; } });
+    const resize = new ResizeObserver(() => { const w = measure(el); if (w && w !== wide.current) { wide.current = w; el.scrollLeft = shown.current * w; } });
     resize.observe(el);
-    return () => { clearTimeout(timer); clearTimeout(frozen.current); el.removeEventListener('touchstart', touch); el.removeEventListener('touchend', lift); el.removeEventListener('touchcancel', lift); el.removeEventListener('scroll', scroll); el.removeEventListener('scrollend', done); resize.disconnect(); };
-  }, []);
+    if(alignOnIdle)later();
+    return () => { checkLater.current=null; clearTimeout(timer); clearTimeout(frozen.current); el.removeEventListener('touchstart', touch); el.removeEventListener('touchend', lift); el.removeEventListener('touchcancel', lift); el.removeEventListener('scroll', scroll); el.removeEventListener('scrollend', ended); resize.disconnect(); };
+  }, [alignOnIdle]);
 
   return <div className={className} ref={scroller} aria-label={label}>
     {Array.from({length:count}, (_, i) => <Slide key={i} active={i === index}>

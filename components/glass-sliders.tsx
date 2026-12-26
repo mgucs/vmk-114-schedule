@@ -59,7 +59,7 @@ export function GlassTabs<T extends string>({options,value,onValueChange,navigat
         const Icon=icons[item.value as keyof typeof icons];
         return <GlassTab key={item.value} value={item.value} aria-label={item.label}
           onClick={e=>{if(e.detail===0)openSection(item.value);}}>
-          <span className="dock-glyph" aria-hidden="true"><Icon/><Icon weight="fill"/></span>{item.label}
+          <span className="dock-glyph" aria-hidden="true"><Icon/><Icon weight="fill"/></span><span className="dock-label">{item.label}</span>
         </GlassTab>;
       })}
     </GlassTabBar>

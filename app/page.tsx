@@ -546,7 +546,7 @@ export default function Home() {
       </section>}
       {message && <div className="message" role="status"><span>{message}{history.length>0 && message!=='Изменений нет' && <Action className="message-more" onClick={()=>setChangesOpen(true)}>Что поменялось у всех групп</Action>}</span><Action className="dismiss-message" aria-label="Закрыть уведомление" onClick={()=>setMessage('')}><X size={15}/></Action></div>}
       {view==='day'
-        ? <SnapPager key={'days'+rangeStart} className="pager" count={dayTotal} index={dayIndex} near={2} keep={span(rangeStart,focus)} label="Дни"
+        ? <SnapPager key={'days'+rangeStart} className="pager" count={dayTotal} index={dayIndex} near={2} keep={span(rangeStart,focus)} label="Дни" alignOnIdle={!!kit}
             render={i=>renderPage('day:'+addDays(rangeStart,i))} onSettle={i=>settleOn(addDays(rangeStart,i))} onPeek={i=>peekDay(addDays(rangeStart,i))}/>
         : <SnapPager key={'weeks'+rangeStart} className="pager" count={weekTotal} index={weekIndex} label="Недели"
             render={i=>renderPage('week:'+addDays(rangeStart,7*i))} onSettle={i=>settleOn(addDays(rangeStart,7*i+weekday(selected)))} onPeek={i=>strip.current?.show(i)}/>}

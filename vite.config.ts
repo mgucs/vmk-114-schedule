@@ -80,7 +80,9 @@ function liquidSelector():Plugin {
         }
         this.x.step(dt);`);
       patch('Math.min(0.3, Math.abs(this.x.velocity)', 'Math.min(this.dock ? .11 : .3, Math.abs(this.x.velocity)');
-      patch('this.magnify(lift);','if (this.dock) this.drawDock(this.x.value, cy, lw, lh, lift); else this.magnify(lift);');
+      patch('this.magnify(lift);',`
+        if (!this.drawDock?.draw(this.x.value, cy, lw, lh, sx, sy, lift)) this.magnify(lift);
+        else if (this.magnified.size) this.magnify(0);`);
       patch('lift > 0.05 ?', 'this.dock || lift > 0.05 ?');
       patch(', springs.snap);', ', this.dock?.snap ?? springs.snap);');
       patch('this.x.to(x, springs.track);','this.x.to(x, this.dock?.track ?? springs.track);');
@@ -93,7 +95,7 @@ function liquidSelector():Plugin {
       // An earlier tap must never lower a lens that is being pressed again.
       patch('const x = this.localX(e.clientX);','if (this.dock) clearTimeout(this.releaseTimer); const x = this.localX(e.clientX);');
       patch('this.select(i, true);\n      setTimeout(', 'this.select(i, true);\n      this.releaseTimer = setTimeout(');
-      patch('this.removeTask?.();', 'clearTimeout(this.releaseTimer); this.removeTask?.();');
+      patch('this.removeTask?.();', 'clearTimeout(this.releaseTimer); this.drawDock?.destroy(); this.drawDock = null; this.removeTask?.();');
       return {code:fixed,map:null};
     },
   };

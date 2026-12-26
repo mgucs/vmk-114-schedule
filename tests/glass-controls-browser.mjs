@@ -56,15 +56,30 @@ try {
   });
   await page.waitForFunction(()=>{
     const bar=document.querySelector('.dock glass-tab-bar');
-    return !bar.shadowRoot.querySelector('slot').parentElement.style.filter &&
+    return !bar.shadowRoot.querySelector('canvas') &&
       bar.querySelector('[data-current]')?.getAttribute('value')==='session';
   });
   await page.getByRole('heading',{name:'Сессия',exact:true}).first().waitFor();
   await dock.getByRole('tab',{name:'Расписание'}).tap();
   await page.locator('.pager > .current article.lesson .lesson-time').first().waitFor();
+  await bar.locator('canvas').waitFor({state:'detached'});
   assert.equal(await page.locator('.shell canvas').count(),0);
   assert.equal(await page.locator('.week-strip .current .day-button strong').count(),7);
   assert.equal(await dock.locator('glass-tab-bar [part=lens]').count(),1);
+  // Reproduce Safari stopping partway between two dates, with an
+  // intentionally fractional slide width and no help from native snap.
+  const interrupted=await page.addStyleTag({content:'.shell{width:calc(100% - .375px)} .pager{scroll-snap-type:none}'});
+  const pager=page.locator('main > .pager');
+  await pager.evaluate(el=>{
+    el.dispatchEvent(new Event('touchstart'));
+    el.scrollBy({left:el.clientWidth*.35,behavior:'instant'});
+    el.dispatchEvent(new Event('touchend'));
+  });
+  await page.waitForFunction(()=>{
+    const el=document.querySelector('main > .pager');
+    return Math.abs(el.querySelector('.current').getBoundingClientRect().left-el.getBoundingClientRect().left)<1;
+  });
+  await interrupted.evaluate(el=>el.remove());
   const view=page.getByRole('tablist',{name:'Вид расписания'});
   await view.getByRole('tab',{name:'День'}).press('ArrowRight');
   await page.locator('.pager>.current .week-day').first().waitFor();
@@ -80,17 +95,18 @@ try {
     const lens=document.querySelector('.dock glass-tab-bar')?.shadowRoot?.querySelector('[part=lens]')?.getBoundingClientRect();
     return lens && lens.height>height && Math.abs(lens.x+lens.width/2-x)<12;
   },{height:source.height,x:target.x+target.width/2});
-  // The refraction follows the finger even before committing the new tab.
+  // Only the bar gets a temporary high-resolution WebGL foreground.
   assert(await bar.evaluate(el=>{
-    const root=el.shadowRoot, filter=root.querySelector('#dock-optics');
-    return filter?.querySelector('feImage').getAttribute('href')?.startsWith('data:image/png') &&
-      Number(filter.querySelector('feOffset').getAttribute('dx'))>90 &&
-      Number(filter.querySelector('feDisplacementMap').getAttribute('scale'))>0 &&
-      root.querySelector('slot').parentElement.style.filter.includes('dock-optics');
+    const root=el.shadowRoot, canvas=root.querySelector('canvas');
+    const gl=canvas?.getContext('webgl2')??canvas?.getContext('webgl');
+    return gl && gl.getError()===gl.NO_ERROR && canvas.width>=2*el.offsetWidth &&
+      canvas.offsetHeight===el.offsetHeight && canvas.getAttribute('aria-hidden')==='true' &&
+      root.querySelector('slot').parentElement.style.opacity==='0';
   }));
   await page.mouse.up();
   await page.locator('.term-pager .current .term-cal').waitFor();
-  await page.waitForFunction(()=>!document.querySelector('.dock glass-tab-bar').shadowRoot.querySelector('slot').parentElement.style.filter);
+  await bar.locator('canvas').waitFor({state:'detached'});
+  assert(await bar.evaluate(el=>!el.shadowRoot.querySelector('slot').parentElement.style.opacity));
   assert(await page.locator('.term-pager .slide[inert] .term-cal').evaluateAll(cards=>
     cards.length>0 && cards.every(card=>card.offsetHeight>200)), 'adjacent months remain drawn during a swipe');
   await page.locator('.term-pager .current [aria-label="Следующий месяц"]').tap();
