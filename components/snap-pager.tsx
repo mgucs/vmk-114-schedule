@@ -63,7 +63,7 @@ export function SnapPager({count, index, render, onSettle, onPeek, handle, class
     // programmatic WebKit glide leaves the new day's card off-centre
     // after the date has already changed. Finger swipes stay native.
     el.scrollTo({left:i * width(), behavior:alignOnIdle ? 'instant' : glide && !calm() ? 'smooth' : 'auto'});
-    if (alignOnIdle) checkLater.current?.();
+    if (alignOnIdle || handle) checkLater.current?.();
   }
   const mounted = useRef(false);
   useLayoutEffect(() => {
@@ -95,12 +95,16 @@ export function SnapPager({count, index, render, onSettle, onPeek, handle, class
       // An interrupted WebKit snap can end between days. Finish a tap at
       // its requested date, a swipe on the nearest day. Never fight a live
       // gesture or trust scrollend alone when a previous fling is ending.
-      const i=alignOnIdle
+      // The week strip follows a live day before React commits it. A late
+      // scrollend from the old week must not turn that preview into a
+      // week swipe and select the starting weekday seven days away.
+      const align=alignOnIdle || (!!handle && gliding.current);
+      const i=align
         ? gliding.current ? shown.current : Math.max(0,Math.min(el!.children.length-1,nearest))
         : nearest;
       const off=x-i*w;
       if(Math.abs(off)>3){
-        if(!alignOnIdle)return;
+        if(!align)return;
         if(!idle){later();return;}
       }
       if(Math.abs(off)>.5)el!.scrollTo({left:i*w,behavior:'instant'});
@@ -122,7 +126,12 @@ export function SnapPager({count, index, render, onSettle, onPeek, handle, class
     const touch = () => { gliding.current = false; down.current = true; if (frozen.current) thaw(); };
     // A finger lifted where the pages already rest sends no scroll events: end the scroll here.
     const lift = () => { down.current = false; if (moving.current || alignOnIdle) later(); };
+    // A trackpad can take over a smooth scroll without a touchstart.
+    const wheel = (event:WheelEvent) => {
+      if(event.deltaX || (event.shiftKey && event.deltaY))gliding.current=false;
+    };
     const ended = () => done();
+    el.addEventListener('wheel', wheel, {passive:true});
     el.addEventListener('touchstart', touch, {passive:true});
     el.addEventListener('touchend', lift, {passive:true});
     el.addEventListener('touchcancel', lift, {passive:true});
@@ -132,9 +141,9 @@ export function SnapPager({count, index, render, onSettle, onPeek, handle, class
     // day drawn, and putting the pages back then cut a glide short or pulled them from under a finger.
     const resize = new ResizeObserver(() => { const w = measure(el); if (w && w !== wide.current) { wide.current = w; el.scrollLeft = shown.current * w; } });
     resize.observe(el);
-    if(alignOnIdle)later();
-    return () => { checkLater.current=null; clearTimeout(timer); clearTimeout(frozen.current); el.removeEventListener('touchstart', touch); el.removeEventListener('touchend', lift); el.removeEventListener('touchcancel', lift); el.removeEventListener('scroll', scroll); el.removeEventListener('scrollend', ended); resize.disconnect(); };
-  }, [alignOnIdle]);
+    if(alignOnIdle || handle)later();
+    return () => { checkLater.current=null; clearTimeout(timer); clearTimeout(frozen.current); el.removeEventListener('wheel', wheel); el.removeEventListener('touchstart', touch); el.removeEventListener('touchend', lift); el.removeEventListener('touchcancel', lift); el.removeEventListener('scroll', scroll); el.removeEventListener('scrollend', ended); resize.disconnect(); };
+  }, [alignOnIdle,handle]);
 
   return <div className={className} ref={scroller} aria-label={label}>
     {Array.from({length:count}, (_, i) => <Slide key={i} active={i === index}>

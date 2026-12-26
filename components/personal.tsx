@@ -37,7 +37,7 @@ const winterViews=[
 ];
 function WinterView(){
   const kit=useGlassControls();
-  const [view,setView]=useState(()=>document.documentElement.dataset.winterView || 'msu');
+  const [view,setView]=useState(()=>document.documentElement.dataset.winterView || 'haze');
   const select=(key:string)=>{
     document.documentElement.dataset.winterView=key;
     writeStorage(storageKeys.winterView,key);

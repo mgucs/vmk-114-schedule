@@ -12,7 +12,7 @@ const browser = await chromium.launch({channel:'msedge', headless:true});
 const shots = [];
 for (const theme of themes) {
   const context = await browser.newContext({viewport:{width:390, height:844}, deviceScaleFactor:1, isMobile:true, hasTouch:true, serviceWorkers:'block'});
-  await context.addInitScript(t => { localStorage.setItem('vmk-group', '101'); localStorage.setItem('vmk-onboarded', '1'); localStorage.setItem('vmk114-theme', t); localStorage.setItem('vmk114-style', 'glass'); }, theme);
+  await context.addInitScript(t => { localStorage.setItem('vmk-group', '101'); localStorage.setItem('vmk-onboarded', '1'); localStorage.setItem('vmk114-theme', t); localStorage.setItem('vmk114-winter-haze-v1', '1'); localStorage.setItem('vmk114-style', 'glass'); }, theme);
   const page = await context.newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}/`); await page.waitForSelector('.lesson'); await page.waitForTimeout(700);
   shots.push({theme, src:'data:image/png;base64,' + (await page.screenshot({clip:{x:0, y:0, width:390, height:640}})).toString('base64')});

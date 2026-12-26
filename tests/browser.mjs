@@ -62,7 +62,9 @@ try {
     const optional=await caches.open('vmk114-optional-v1');
     return !(await old.match('map/f1.jpg')) && !!await optional.match('map/f1.jpg',{ignoreSearch:true});
   }));
-  assert.equal(await page.locator('html').getAttribute('data-theme'),'msu');
+  assert.equal(await page.locator('html').getAttribute('data-theme'),'winter-evening');
+  assert.equal(await page.locator('html').getAttribute('data-style'),'glass');
+  assert.equal(await page.locator('html').getAttribute('data-winter-view'),'haze');
   assert.match(await page.locator('.now-bar').innerText(),/1 ч 20 мин/);
   assert.equal(await current.locator('.lesson.current').count(),1);
   await more('Подгруппа');

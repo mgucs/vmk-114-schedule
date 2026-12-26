@@ -9,13 +9,14 @@ import {Dialog,DialogContent,DialogTitle,DialogDescription} from './ui/dialog';
 
 const ThemeSettings=lazy(()=>import('./personal').then(m=>({default:m.ThemeSettings})));
 const CalendarExport=lazy(()=>import('./personal').then(m=>({default:m.CalendarExport})));
-const loadStyle=()=>{const s=readStorage(storageKeys.style);return STYLES.some(x=>x[0]===s)?s!:'glass';};
+const loadStyle=()=>document.documentElement.dataset.style || 'glass';
 function applyStyle(style:string){
   document.documentElement.dataset.style=style;
 }
 function applyTheme(choice:string,style=loadStyle()){
   const name=choice==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'midnight':'snow'):choice;
   const theme=THEMES.find(t=>t[0]===name)||THEMES.find(t=>t[0]==='paper')!;
+  document.documentElement.dataset.themeChoice=choice;
   document.documentElement.dataset.theme=theme[0];
   document.documentElement.dataset.scheme=theme[2];
   applyStyle(style);
@@ -31,12 +32,12 @@ function useStyleChoice() {
   return [style,pickStyle] as const;
 }
 export function ThemeButton() {
-  // MSU is the default look; anyone can switch.
-  const [choice,setChoice]=useState(()=>readTheme()||'msu');
+  // Use the pre-paint choice even when localStorage can be read but not written.
+  const [choice,setChoice]=useState(()=>document.documentElement.dataset.themeChoice || readTheme() || 'winter-evening');
   const [style,pickStyle]=useStyleChoice();
   const [open,setOpen]=useState(false);
   useEffect(()=>{
-    // Legacy Liquid Glass resolves to glass in both loadStyle and index.html.
+    // Legacy Liquid Glass resolves to glass in index.html.
     if(readStorage(storageKeys.style)==='liquid')writeStorage(storageKeys.style,'glass');
     applyTheme(choice,style);
     if(choice!=='auto')return;

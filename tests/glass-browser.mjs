@@ -39,6 +39,47 @@ try {
   await page.waitForTimeout(700);assert.notEqual(await selected(),day,'touch swipe changes the day');
   console.log('PASS dock taps, keyboard navigation, touch day swipe');
 
+  // A stale scrollend from the week strip may arrive just as it starts
+  // following the day swipe. Keep the finger down until the strip lands.
+  const strip=page.locator('.week-strip');
+  const pager=page.locator('main > .pager');
+  const date=()=>strip.locator('.current [aria-pressed=true]').getAttribute('data-date');
+  await strip.locator('.current [data-date="2026-10-02"]').tap();
+  async function crossWeek(distance,expected){
+    await pager.evaluate(async (el,steps)=>{
+      const weeks=document.querySelector('.week-strip');
+      const start=el.scrollLeft;
+      el.dispatchEvent(new Event('touchstart'));
+      for(let n=1;n<=Math.abs(steps);n++){
+        el.scrollLeft=start+Math.sign(steps)*n*el.clientWidth;
+        el.dispatchEvent(new Event('scroll'));
+        if(n<Math.abs(steps))await new Promise(r=>requestAnimationFrame(r));
+      }
+      weeks.dispatchEvent(new Event('scrollend'));
+    },distance);
+    await page.waitForFunction(d=>{
+      const w=document.querySelector('.week-strip');
+      return w.children[Math.round(w.scrollLeft/w.clientWidth)]?.querySelector('[data-date="'+d+'"]')
+        && Math.abs(w.scrollLeft/w.clientWidth-Math.round(w.scrollLeft/w.clientWidth))<.001;
+    },expected);
+    await pager.dispatchEvent('touchend');
+    await page.waitForFunction(d=>document.querySelector('.week-strip .current [aria-pressed=true]')?.dataset.date===d,expected);
+    const visible=await pager.evaluate(el=>el.children[Math.round(el.scrollLeft/el.clientWidth)]?.querySelector('.day')?.getAttribute('aria-label'));
+    assert((await page.locator('.dayhead p').innerText()).includes(visible));
+  }
+  await crossWeek(3,'2026-10-05');
+  await crossWeek(-2,'2026-10-03');
+  // A direct swipe on the strip still moves by a whole week.
+  await strip.evaluate(el=>{
+    el.dispatchEvent(new Event('touchstart'));
+    el.scrollLeft+=el.clientWidth;
+    el.dispatchEvent(new Event('scroll'));
+    el.dispatchEvent(new Event('touchend'));
+    el.dispatchEvent(new Event('scrollend'));
+  });
+  assert.equal(await date(),'2026-10-10');
+  console.log('PASS rapid swipes across both week boundaries and direct week selection');
+
   for(const width of [320,390,768,1440]) {
     await page.setViewportSize({width,height:900});
     await page.waitForTimeout(100);

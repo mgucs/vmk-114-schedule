@@ -6,6 +6,7 @@ try {
   const context=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
   await context.addInitScript(()=>{
     localStorage.setItem('vmk-group','114');localStorage.setItem('vmk-onboarded','1');
+    localStorage.setItem('vmk114-winter-haze-v1','1');
     localStorage.setItem('vmk114-style','atelier');
   });
   const page=await context.newPage(), errors=[];

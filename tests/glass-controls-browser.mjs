@@ -10,6 +10,7 @@ try {
   await page.clock.setFixedTime(new Date('2026-12-13T10:00:00Z'));
   await page.addInitScript(()=>{
     if(!localStorage.getItem('vmk114-style')) {
+      localStorage.setItem('vmk114-winter-haze-v1','1');
       localStorage.setItem('vmk114-style','liquid');
       localStorage.setItem('vmk114-shade','62');
     }
@@ -310,8 +311,10 @@ try {
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.getByRole('button',{name:'Оформление',exact:true}).tap();
   await page.locator('.settings-sheet glass-slider').waitFor();
-  const scheme=await page.locator('.settings-sheet vmk-glass-segmented').boundingBox();
-  assert(Math.abs(scheme.x*2+scheme.width-page.viewportSize().width)<2,'scheme switch is centered');
+  for(const name of ['Цветовая схема','Зимний пейзаж']){
+    const control=await page.getByRole('tablist',{name,exact:true}).boundingBox();
+    assert(Math.abs(control.x*2+control.width-page.viewportSize().width)<2,name+' is centered');
+  }
   assert.equal(await page.getByRole('option',{name:'Liquid Glass',exact:true}).count(),0);
   await page.getByRole('option',{name:'Карточки',exact:true}).click();
   await page.waitForFunction(()=>localStorage.getItem('vmk114-style')==='cards');

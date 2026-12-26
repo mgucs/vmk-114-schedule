@@ -8,12 +8,22 @@ try {
   page.on('pageerror',e=>errors.push(e.message));
   page.setDefaultTimeout(9500);
   await page.clock.setFixedTime(new Date('2026-12-26T18:20:00Z'));
+  await page.addInitScript(()=>{
+    if(localStorage.getItem('vmk114-winter-haze-v1'))return;
+    localStorage.setItem('vmk114-style','cards');
+    localStorage.setItem('vmk114-theme','snow');
+    localStorage.setItem('vmk114-winter-view','clock');
+  });
   await page.goto(base+'?g=114');
   await page.locator('vmk-glass-dock').waitFor({state:'attached'});
   await page.getByRole('button',{name:'Оформление',exact:true}).tap();
-  await page.getByRole('option',{name:'Зимний вечер'}).tap();
   const views=page.getByRole('tablist',{name:'Зимний пейзаж'});
   await views.waitFor();
+  const themes=page.getByRole('listbox',{name:'Тема'}).getByRole('option');
+  assert.deepEqual(await themes.evaluateAll(items=>items.map(item=>item.getAttribute('aria-label'))),
+    ['МГУ ночь','Зимний вечер','Тёплая осень','Полночь','Океан','Лес','Сталь','Оникс','Ночь','Графит','Зима','Осень']);
+  assert.equal(await themes.nth(1).getAttribute('aria-selected'),'true');
+  assert.equal(await views.getByRole('tab',{name:'Туман'}).getAttribute('aria-selected'),'true');
   const checkPicture=async name=>{
     await page.locator('.glass-campus').waitFor({state:'attached'});
     await page.waitForFunction(name=>getComputedStyle(document.querySelector('.glass-campus')).backgroundImage.includes('winter-'+name+'.webp'),name);
@@ -27,10 +37,10 @@ try {
       assert.equal(height,quality==='lite'?display*2:Math.min(display*3,sourceHeight));
     }
   };
-  await checkPicture('night');
+  await checkPicture('haze');
   await page.setViewportSize({width:320,height:740});
   assert(await views.locator('.dock-label').evaluateAll(nodes=>nodes.length===5 && nodes.every(n=>n.scrollWidth<=n.parentElement.clientWidth+1)));
-  for(const [label,name] of [['Часы','clock'],['Огни','lights'],['Туман','haze'],['ГЗ МГУ','night'],['Аллея','alley']]){
+  for(const [label,name] of [['Часы','clock'],['Огни','lights'],['Туман','haze'],['Аллея','alley'],['ГЗ МГУ','night']]){
     await views.getByRole('tab',{name:label}).tap();
     await checkPicture(name);
   }
@@ -38,7 +48,8 @@ try {
   await page.getByRole('dialog').waitFor({state:'hidden'});
   await page.setViewportSize({width:390,height:844});
   await page.reload();
-  await checkPicture('alley');
+  await checkPicture('night');
+  assert.equal(await page.locator('html').getAttribute('data-winter-view'),'msu');
   assert.equal(await page.locator('html').getAttribute('data-theme'),'winter-evening');
   const tier=await page.locator('html').getAttribute('data-glass');
   await page.evaluate(()=>{document.documentElement.dataset.glass='lite';});
@@ -83,4 +94,17 @@ try {
   assert.equal(await page.locator('.dayhead-back[data-on]').count(),0);
   assert.deepEqual(errors,[]);
   console.log('PASS December 26–27 alignment, week layout and return to the next assessment');
+
+  await page.emulateMedia({colorScheme:'light'});
+  await page.getByRole('button',{name:'Оформление',exact:true}).tap();
+  await page.getByRole('tab',{name:'Авто',exact:true}).tap();
+  await page.waitForFunction(()=>document.documentElement.dataset.theme==='snow');
+  await page.reload();
+  await page.locator('vmk-glass-dock').waitFor({state:'attached'});
+  assert.equal(await page.locator('html').getAttribute('data-theme'),'snow');
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.waitForFunction(()=>document.documentElement.dataset.theme==='midnight');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('vmk114-theme')),'auto');
+  assert.deepEqual(errors,[]);
+  console.log('PASS automatic theme follows system changes after reload');
 } finally {await browser.close();}

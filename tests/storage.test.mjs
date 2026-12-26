@@ -1,6 +1,47 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {readNotices,readSubgroups,writeSubgroups,readTheme,storageKeys,writeStorage} from '../lib/storage.mjs';
+import {readFileSync} from 'node:fs';
+import {inlineStorageKeys,readNotices,readSubgroups,writeSubgroups,readTheme,storageKeys,writeStorage} from '../lib/storage.mjs';
+
+const html=inlineStorageKeys(readFileSync(new URL('../index.html',import.meta.url),'utf8'));
+const script=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(([,code])=>code.includes(storageKeys.winterDefaults))[1];
+const boot=new Function('localStorage','document','navigator','matchMedia',script);
+function appearance(localStorage,dark=false){
+  const dataset={};
+  boot(localStorage,{documentElement:{dataset,style:{setProperty(){}}}},{},q=>({matches:dark&&q.includes('color-scheme')}));
+  const {style,theme,scheme,winterView,themeChoice}=dataset;
+  return {style,theme,scheme,winterView,themeChoice};
+}
+const preset={style:'glass',theme:'winter-evening',scheme:'dark',winterView:'haze',themeChoice:'winter-evening'};
+const {theme,style,winterView,winterDefaults,shade}=storageKeys;
+
+test('the first paint applies winter once, then respects saved style, theme and explicit MSU background',()=>{
+  for(const initial of [{},{[theme]:'paper',[style]:'cards',[winterView]:'clock'}]){
+    const values={...initial,[shade]:'62'};
+    const store={getItem:k=>values[k]??null,setItem:(k,v)=>{values[k]=v;}};
+    assert.deepEqual(appearance(store),preset);
+    assert.deepEqual(values,{[theme]:'winter-evening',[style]:'glass',[winterView]:'haze',[winterDefaults]:'1',[shade]:'62'});
+    Object.assign(values,{[theme]:'auto',[style]:'minimal',[winterView]:'msu'});
+    let writes=0;
+    store.setItem=()=>{writes++;};
+    assert.deepEqual(appearance(store),{theme:'snow',scheme:'light',themeChoice:'auto',style:'minimal',winterView:'msu'});
+    assert.deepEqual(appearance(store,true),{theme:'midnight',scheme:'dark',themeChoice:'auto',style:'minimal',winterView:'msu'});
+    assert.equal(values[theme],'auto');
+    assert.equal(writes,0,'the winter preset should run only once');
+  }
+});
+
+test('blocked storage and interrupted migrations still paint the preset without a false success marker',()=>{
+  const fail=()=>{throw Error('storage unavailable');};
+  assert.deepEqual(appearance({getItem:fail,setItem:fail}),preset);
+  const values={[theme]:'snow',[style]:'cards',[winterView]:'lights'};
+  assert.deepEqual(appearance({getItem:k=>values[k]??null,setItem:fail}),preset);
+  assert.deepEqual(appearance({getItem:k=>values[k]??null,setItem:(k,v)=>{
+    if(k===winterView)fail();
+    values[k]=v;
+  }}),preset);
+  assert.equal(values[winterDefaults],undefined);
+});
 
 function storage(t, data) {
   const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage');

@@ -19,7 +19,7 @@ const context = await browser.newContext({viewport:{width:390, height:844}, devi
 await context.addInitScript(() => {
   localStorage.setItem('vmk-group', '101'); localStorage.setItem('vmk-onboarded', '1');
   if (location.hash.includes('lite')) localStorage.setItem('vmk114-glass-quality', 'lite');
-  const st = location.hash.match(/style=(\w+)/); if (st) localStorage.setItem('vmk114-style', st[1]);
+  const st = location.hash.match(/style=(\w+)/); if (st) { localStorage.setItem('vmk114-winter-haze-v1', '1'); localStorage.setItem('vmk114-style', st[1]); }
   window.__frames = []; window.__loaf = [];
   window.__nums = [];
   const tick = t => { window.__frames.push(t); if (window.__watchNums) window.__nums.push([...document.querySelectorAll('.day-button strong')].map(e => { const b = e.getBoundingClientRect(); return Math.round(b.left*2)/2+','+Math.round(b.top*2)/2+','+e.textContent; }).join(' ')); requestAnimationFrame(tick); }; requestAnimationFrame(tick);
