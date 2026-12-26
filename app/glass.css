@@ -715,6 +715,7 @@ html[data-style=glass] { background:var(--background); }
   & .lesson.lecture { border-color:var(--lecture); }
   @media (min-aspect-ratio: 1/1) {
     & .glass-campus { background-image:var(--winter-sky); background-position:50% 36%; }
+    &:is(:not([data-winter-view]),[data-winter-view=msu]) .glass-campus { opacity:.68; }
   }
   &[data-winter-view=alley] .glass-campus { background-image:var(--winter-alley); }
   &[data-winter-view=clock] .glass-campus { background-image:var(--winter-clock); }
@@ -780,11 +781,11 @@ html[data-style=glass] { background:var(--background); }
     background:url('/brand/winter-skate.webp') no-repeat bottom 7px right 9px / 41px auto,var(--winter-ice);
     padding-bottom:44px;
   }
-  /* Leave the right edge clear. One tint behind the text keeps the
-     photograph visible through lessons, events and days off alike. */
-  & .day, & .week-list {
-    --winter-panel:linear-gradient(98deg,#0a1b30bd 6%,#0a1b308a 46%,#0a1b304d 75%,#0a1b3014);
-  }
+  /* Day events keep the lightest tint. Each card fades towards the right. */
+  & .day { --winter-panel:linear-gradient(98deg,#0a1b30bd 6%,#0a1b308a 46%,#0a1b304d 75%,#0a1b3014); }
+  & .day .list { --winter-panel:linear-gradient(98deg,#0a1b30c3 6%,#0a1b30a5 46%,#0a1b307d 75%,#0a1b3055); }
+  & .lesson.past { --winter-panel:linear-gradient(98deg,#0a1b30bc 6%,#0a1b309b 46%,#0a1b3077 75%,#0a1b3055); }
+  & .week-list { --winter-panel:linear-gradient(98deg,#0a1b30d3 6%,#0a1b30b3 46%,#0a1b308b 75%,#0a1b3065); }
   & .day :is(.lesson,.event-line,.empty), & .week-list .week-day { text-shadow:0 1px 4px #041328de; }
   & .day>.event-line {
     padding:15px 18px; box-shadow:var(--winter-edge);
@@ -808,9 +809,11 @@ html[data-style=glass] { background:var(--background); }
   & .gap .gap-label::before { content:''; width:24px; height:24px; background:url('/brand/winter-tea.webp') no-repeat center / contain; }
   /* A winter postcard. The silhouette stays below the text and the link. */
   & .day .empty {
+    --winter-panel:linear-gradient(98deg,#0a1b30d8 6%,#0a1b30b7 46%,#0a1b3089 75%,#0a1b305b);
     isolation:isolate; overflow:hidden; padding:24px 18px 62px; color:#d5e5f7;
     background:url('/brand/snow-far.webp') repeat top / 500px auto,
-      radial-gradient(ellipse at 46% -15%,#78b3ef47,transparent 58%),var(--winter-panel);
+      radial-gradient(ellipse at 46% -15%,#78b3ef57,transparent 62%),
+      linear-gradient(180deg,transparent 70%,#0a1b3012),var(--winter-panel);
     box-shadow:var(--winter-edge);
   }
   & .day .empty svg { display:none; }
@@ -822,13 +825,13 @@ html[data-style=glass] { background:var(--background); }
   & .day:is([data-scene=before],[data-scene=classes]) .empty::before { background-image:url('/brand/winter-moon.webp'); }
   & .day .empty::after {
     content:''; position:absolute; pointer-events:none; inset:auto -3px -2px; height:62px;
-    background:linear-gradient(100deg,#0b1c34e6 12%,#0b1c34ae 58%,#0b1c3433); z-index:-1;
+    background:linear-gradient(100deg,#0b1c34e9 12%,#0b1c34ba 58%,#0b1c3453); z-index:-1;
     mask:url('/brand/winter-forest.webp') center bottom/100% 100% no-repeat,url('/brand/winter-forest.webp') center bottom/62% 70% repeat-x;
   }
   & .day .empty p { margin:8px auto 0; max-width:21ch; font-size:clamp(18px,4.7vw,22px); line-height:1.24; }
   & .day .empty small { margin-top:7px; color:#e7f2ff; }
   @media (prefers-reduced-transparency:reduce) {
-    & .day, & .week-list { --winter-panel:var(--card); }
+    & :is(.day,.day .list,.lesson.past,.week-list,.day .empty) { --winter-panel:var(--card); }
   }
   & .day .empty .text-button { color:var(--g-accent); text-underline-offset:4px; }
 }

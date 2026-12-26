@@ -6,7 +6,7 @@ https://commons.wikimedia.org/wiki/File:MSU_building_at_the_night_January_2009.j
 https://www.mos.ru/mayor/media/photo/1198057/carousel/3/26/
 Лицензия CC BY 4.0
 https://creativecommons.org/licenses/by/4.0/
-Для winter-night.webp изменены размер и формат. На сайте применяются кадрирование, тонировка и эффект снега.
+Для winter-night.webp в ImageGen смягчена подсветка и добавлена дымка. Часть деталей фасада перерисована. Изменены размер и формат. На сайте применяются кадрирование, тонировка и эффект снега.
 
 Grigorius m
 МГУ 161209, 9 декабря 2016
@@ -20,7 +20,7 @@ MGU, 5 декабря 2013
 https://www.flickr.com/photos/papaorhum/11232436825/
 Лицензия CC BY 2.0
 https://creativecommons.org/licenses/by/2.0/
-Для winter-alley.webp исходник увеличен и детализирован с помощью ImageGen. Часть деталей кадра и подпись перерисованы моделью. Автор оригинала — Oscar W. Rasson. На сайте применяются кадрирование, тонировка и эффект снега.
+Для winter-alley.webp в ImageGen увеличена детализация исходника, добавлена дымка между деревьями и смягчён контраст ветвей. Часть деталей кадра и подпись перерисованы моделью. Автор оригинала — Oscar W. Rasson. На сайте применяются кадрирование, тонировка и эффект снега.
 
 Aleksandr Popov
 Clock tower at night

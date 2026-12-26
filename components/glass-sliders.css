@@ -55,6 +55,12 @@
   & :is(vmk-glass-dock,glass-tab,vmk-glass-segmented,glass-segment,glass-slider,glass-switch) { touch-action:none; }
   /* GlassTabBar ROW_IN / PILL_OVER. The pill overlaps each tab by 4px. */
   & vmk-glass-dock { width:100%; font-size:11px; padding:4px 8px; }
+  /* Keep the same visible inset around both end caps. The fixed rim is
+     uniform, while the lifted lens still uses the kit's directional light. */
+  & vmk-glass-dock::part(glass)::after {
+    content:''; position:absolute; inset:0; border-radius:inherit;
+    box-shadow:inset 0 0 0 1px #ffffff48;
+  }
   & glass-tab { transition:none; }
   & .shell>.tabs.dock { isolation:isolate; contain:layout style; will-change:transform; }
   /* Both weights stay mounted. The moving lens selects the glyph, so a

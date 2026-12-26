@@ -34,7 +34,11 @@ try {
     });
     const gaps=await bar.evaluate((el,edge)=>{
       const pill=el.shadowRoot.querySelector('[part=indicator]');
-      const a=el.getBoundingClientRect(),b=pill.getBoundingClientRect();
+      const track=el.shadowRoot.querySelector('[part=glass]');
+      const edgeStyle=getComputedStyle(track,'::after');
+      if(edgeStyle.boxShadow==='none' || getComputedStyle(track.querySelector('.r')).opacity!=='0')
+        throw Error('Expected an even edge around the stationary dock');
+      const a=track.getBoundingClientRect(),b=pill.getBoundingClientRect();
       const style=getComputedStyle(pill);
       const scale=new DOMMatrixReadOnly(style.transform);
       const radius=parseFloat(style.borderTopLeftRadius);

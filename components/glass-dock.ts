@@ -12,7 +12,7 @@ import {dockLens} from './dock-lens';
 const dock={item:'glass-tab',pad:8,overlap:4,inset:4,lift:TAB_BAR.lift};
 const segments={item:'glass-segment',pad:2,overlap:0,inset:2,lift:12};
 class ScheduleDock extends GlassElement {
-  static glassDefaults={...GlassTabBarElement.glassDefaults,engine:'css',material:'regular',fill:'transparent',shadow:'var(--g-drop)'} as const;
+  static glassDefaults={...GlassTabBarElement.glassDefaults,engine:'css',material:'regular',fill:'transparent',specular:0,shadow:'var(--g-drop)'} as const;
   static styles=GlassTabBarElement.styles;
   static extraAttributes=['value'];
   static delegatesFocus=false;
