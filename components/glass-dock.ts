@@ -108,7 +108,15 @@ function connect(host:ScheduleDock,choose:(key:string)=>void){
     raf=0;
     const dt=Math.max(0,(now-last)/1000);
     last=now;
-    const f=motion.step(dt);
+    // The upstream flex solver estimates acceleration from successive
+    // positions. It discards a sample after 50ms. Integrate the *whole*
+    // display interval in 120 Hz substeps so that even a 30 Hz display
+    // sees the same compression and recoil. Submit just one GPU frame.
+    // After tab suspension let the analytical springs settle in one step.
+    const steps=dt>1 ? 1 : Math.max(1,Math.round(dt*120));
+    const interval=dt/steps;
+    let f=motion.step(interval);
+    for(let i=1;i<steps;i++)f=motion.step(interval);
     draw(f);
     if(f.moving)raf=requestAnimationFrame(frame);
     else host.removeAttribute('data-moving');
