@@ -1,4 +1,4 @@
-import {define, GlassElement, GlassSurface, onAppearanceChange, resolveAppearance} from 'glassy-liquid';
+import {define, tapSlop, GlassElement, GlassSurface, onAppearanceChange, resolveAppearance} from 'glassy-liquid';
 import {GlassTabBarElement} from 'glassy-liquid/components/selector';
 import {createTabBarMotion, TAB_BAR, type TabBarFrame} from '@/vendor/tabbar-motion';
 import {dockLens} from './dock-lens';
@@ -88,7 +88,7 @@ function connect(host:ScheduleDock,choose:(key:string)=>void){
   }
   function draw(f:TabBarFrame){
     const p=pose(f);
-    rail.style.transform=f.moving?p.rail:'';
+    rail.style.transform=(f.moving || motion.held)?p.rail:'';
     lens.style.transform=p.lens;
     lens.style.opacity=String(p.opacity);
     pill.style.transform=p.pill;
@@ -142,21 +142,22 @@ function connect(host:ScheduleDock,choose:(key:string)=>void){
     last=0;
     raf=requestAnimationFrame(frame);
   }
-  // While a finger is down we cannot predict its next move. Once released,
-  // the same spring is deterministic. Give the transforms to the browser
-  // together, before switching panels. The rim, pill and rail can now move
-  // even during layout/paint of the calendar. Only the refracted ink needs
-  // a per-frame WebGL submission, sampled on the same animation timeline.
+  // A press on a different tab has a known destination from pointerdown.
+  // Run that travel on the compositor immediately. A tap changes only the
+  // future of the same animations, keeping their start times and velocities.
+  // A real drag takes the spring back at the position under the finger.
   const hz=120;
-  let flight:{cancel:(resume:boolean)=>void}|undefined;
-  function glide(){
+  type Continuation={actions:Animation[];elapsed:number};
+  let flight:{cancel:(resume:boolean)=>void;release:(choose:boolean)=>number}|undefined;
+  function glide(prior?:Continuation){
     if(!lastFrame || !lens.animate){run();return;}
     cancelAnimationFrame(raf);
     raf=0;
-    const origin=lastFrame;
-    const {frames,resume}=motion.planRelease(1/hz);
+    host.setAttribute('data-moving','');
+    const {frames,resume}=motion.planMotion(1/hz);
     const count=frames.length;
-    const samples=[origin,...frames];
+    const samples=[lastFrame,...frames];
+    const elapsed=prior?.elapsed??0;
     const rim:Keyframe[]=[],base:Keyframe[]=[],track:Keyframe[]=[];
     let lastInk=0;
     for(let i=0;i<=count;i++){
@@ -167,20 +168,48 @@ function connect(host:ScheduleDock,choose:(key:string)=>void){
       base.push({offset,transform:p.pill,opacity:1-f.up});
       track.push({offset,transform:p.rail});
     }
-    const options:KeyframeAnimationOptions={duration:count*1000/hz,fill:'both'};
-    const clock=lens.animate(rim,options);
-    const actions=[clock,pill.animate(base,options)];
-    if(track.some(k=>k.transform!==track[0].transform))actions.push(rail.animate(track,options));
-    const at=()=>Math.min(count,Number(clock.currentTime)*hz/1000);
+    const duration=count*1000/hz;
+    const actions=prior?.actions??[];
+    function animate(index:number,el:HTMLElement,keys:Keyframe[]){
+      const effect=actions[index]?.effect as KeyframeEffect|undefined;
+      if(effect){
+        // The animation clock is already at this offset. The first new
+        // keyframe belongs right here, without resending the played frames.
+        effect.updateTiming({duration,delay:elapsed});
+        effect.setKeyframes(keys);
+      }else actions[index]=el.animate(keys,{duration,fill:'both'});
+    }
+    animate(0,lens,rim);
+    animate(1,pill,base);
+    if(actions[2] || track.some(k=>k.transform!==track[0].transform))animate(2,rail,track);
+    // Start a press on this document frame. Waiting for the browser to
+    // resolve three pending play requests can leave a zero-time first frame.
+    if(!prior && motion.held){
+      const start=document.timeline.currentTime;
+      if(start!==null)for(const action of actions)action.startTime=start;
+    }
+    const clock=actions[0];
+    const at=()=>Math.min(count,Math.max(0,(Number(clock.currentTime)-elapsed)*hz/1000));
+    function restore(time:number){
+      const index=Math.floor(time);
+      if(index<count)resume(index-1);
+      return time===index?samples[index]:motion.step((time-index)/hz);
+    }
+    // Only the pending press can receive pointerup. Once released, another
+    // press can still interrupt the flight and pick up the original velocity.
+    function release(choose:boolean){
+      const played=Number(clock.currentTime);
+      lastFrame=restore(at());
+      const selected=motion.release(choose);
+      glide({actions,elapsed:played});
+      return selected;
+    }
     function stop(continueHere:boolean){
-      const time=continueHere?at():count,index=Math.floor(time);
       clock.onfinish=null;
       cancelAnimationFrame(raf);
       raf=0;
       flight=undefined;
-      // Preserve position AND velocity if the next press interrupts a flight.
-      if(index<count)resume(index-1);
-      draw(time===index?samples[index]:motion.step((time-index)/hz));
+      draw(continueHere?restore(at()):samples[count]);
       for(const action of actions)action.cancel();
       host.removeAttribute('data-moving');
     }
@@ -197,27 +226,35 @@ function connect(host:ScheduleDock,choose:(key:string)=>void){
       // The remaining recoil is entirely on the compositor.
       raf=time<=lastInk?requestAnimationFrame(ink):0;
     }
-    clock.onfinish=()=>stop(false);
-    flight={cancel:stop};
+    clock.onfinish=()=>{if(clock.playState==='finished')stop(false);};
+    flight={cancel:stop,release};
     raf=requestAnimationFrame(ink);
   }
   draw(motion.step(0));
   const observer=new ResizeObserver(()=>{
     if(host.offsetWidth===size.w && host.offsetHeight===size.h)return;
-    flight?.cancel(false);
+    flight?.cancel(motion.held);
     size=geometry();
     lastFrame=null;
     fit();
     motion.layout(size);
     if(!motion.held)motion.rest(motion.selected);
     draw(motion.step(0));
+    if(motion.held)run();
   });
   observer.observe(host);
 
-  let finger=-1,left=0,top=0;
+  let finger=-1,left=0,top=0,startX=0,slop=0,tapping=false;
   const local=(e:PointerEvent)=>({x:e.clientX-left,y:e.clientY-top});
   function move(e:PointerEvent){
-    if(e.pointerId===finger)motion.move(local(e));
+    if(e.pointerId!==finger)return;
+    // Ignore finger jitter for the entire press, including a long hold.
+    if(tapping && Math.abs(e.clientX-startX)<=slop)return;
+    tapping=false;
+    flight?.cancel(true);
+    motion.move(local(e));
+    // A settled hold no longer needs a frame loop. Resume on the first drag.
+    run();
   }
   function detach(){
     finger=-1;
@@ -226,11 +263,14 @@ function connect(host:ScheduleDock,choose:(key:string)=>void){
     window.removeEventListener('pointercancel',up);
     window.removeEventListener('blur',cancel);
   }
-  function cancel(){
+  function release(choose:boolean){
     detach();
-    motion.release(false);
+    if(flight)return flight.release(choose);
+    const i=motion.release(choose);
     glide();
+    return i;
   }
+  function cancel(){release(false);}
   function commit(i:number){
     mark();
     if(host.value!==keys[i]){
@@ -241,10 +281,7 @@ function connect(host:ScheduleDock,choose:(key:string)=>void){
   function up(e:PointerEvent){
     if(e.pointerId!==finger)return;
     if(e.type==='pointercancel'){cancel();return;}
-    detach();
-    const i=motion.release(true);
-    glide();
-    commit(i);
+    commit(release(true));
   }
   function down(e:PointerEvent){
     if(e.button!==0 || finger!==-1)return;
@@ -259,7 +296,11 @@ function connect(host:ScheduleDock,choose:(key:string)=>void){
     window.addEventListener('pointerup',up);
     window.addEventListener('pointercancel',up);
     window.addEventListener('blur',cancel);
-    run();
+    startX=e.clientX;
+    slop=tapSlop(e);
+    tapping=motion.over!==motion.selected;
+    if(tapping)glide();
+    else run();
   }
   function select(key:string){
     const i=keys.indexOf(key);

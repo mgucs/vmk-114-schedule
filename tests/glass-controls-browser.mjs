@@ -132,6 +132,36 @@ try {
   await checkPanel('schedule');
   assert.equal(await page.locator('.week-strip .current .day-button strong').count(),7);
   assert.equal(await dock.locator('vmk-glass-dock [part=lens]').count(),1);
+  // A short tap with a little finger jitter must keep the original clock.
+  // Starting another animation at pointerup can repeat the last pressed frame.
+  const tap=await bar.evaluate(async el=>{
+    const lens=el.shadowRoot.querySelector('[part=lens]');
+    const box=el.getBoundingClientRect();
+    const fire=(type,dx=0)=>el.dispatchEvent(new PointerEvent(type,{
+      bubbles:true,clientX:box.left+box.width/2+dx,clientY:box.top+box.height/2,
+      button:0,pointerType:'touch',pointerId:45
+    }));
+    const center=()=>{const r=lens.getBoundingClientRect();return r.left+r.width/2;};
+    fire('pointerdown');
+    const clock=lens.getAnimations()[0];
+    if(!clock)throw Error('tab press did not start native travel');
+    await clock.ready;
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    const x=center(),start=clock.startTime,time=clock.currentTime;
+    fire('pointermove',2);
+    const from=el.value;
+    fire('pointerup',2);
+    return {from,to:el.value,gap:Math.abs(center()-x),same:clock===lens.getAnimations()[0],
+      continued:clock.startTime===start && clock.currentTime>=time};
+  });
+  assert.equal(tap.from,'schedule');
+  assert.equal(tap.to,'calendar');
+  assert(tap.same && tap.continued && tap.gap<.5,'continuous tap '+JSON.stringify(tap));
+  await checkPanel('calendar');
+  await checkRest();
+  await dock.getByRole('tab',{name:'Расписание'}).tap();
+  await checkRest();
+  await checkPanel('schedule');
   // Reproduce Safari stopping partway between two dates, with an
   // intentionally fractional slide width and no help from native snap.
   const interrupted=await page.addStyleTag({content:'.shell{width:calc(100% - .375px)} .pager{scroll-snap-type:none}'});
@@ -236,6 +266,8 @@ try {
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({state:'hidden'});
   await page.getByRole('tab',{name:'Экзамены',selected:true}).waitFor();
+  // GlassControlsProvider switches the dock after its theme observer runs.
+  await bar.waitFor({state:'detached'});
   assert.equal(await dock.getByRole('button').count(),3);
   assert.equal(await dock.locator('button[data-on]').innerText(),'Сессия');
   assert.equal(await page.locator('[data-glass-host] canvas').count(),0);

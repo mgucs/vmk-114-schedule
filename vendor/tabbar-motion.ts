@@ -103,7 +103,7 @@ function weigh(w: number, h: number) {
 const spring = (x = 0): Spring => ({ x, v: 0 })
 
 // VMK: the solver updates springs in place. Save their positions and velocities
-// once per release so a new press can interrupt compositor playback.
+// before each prediction so a gesture can interrupt compositor playback.
 function saveSprings(...springs: Spring[]) {
   const saved = springs.map(s => ({ ...s }))
   return () => springs.forEach((s, i) => Object.assign(s, saved[i]))
@@ -327,9 +327,10 @@ export function createTabBarMotion(size: TabBarSize, selected: number) {
       lowering = !arriving
       return index
     },
-    /** VMK: call after release. Advance to rest, keeping one checkpoint for
-     * interruption. Frame 0 is the first step, -1 is the instant of release. */
-    planRelease(dt: number) {
+    /** VMK: predict a stationary press or release until the springs settle.
+     * A drag, lift or new press can resume from any sample.
+     * Frame 0 is the first step, -1 is the state before that step. */
+    planMotion(dt: number) {
       if (!Number.isFinite(dt) || dt <= 0) throw new RangeError('Expected a positive frame interval in seconds')
       const restore = saveSprings(x, w, lift, clear, grow, pullX, pullY, strain)
       const restoreFlex = flex.checkpoint()
@@ -381,7 +382,7 @@ export function createTabBarMotion(size: TabBarSize, selected: number) {
         lens: { x: x.x + flex.drift.x * flex.width.x, w: (w.x + TAB_BAR.lift * lift.x) * flex.width.x, grow: TAB_BAR.lift * lift.x, sy: flex.height.x },
         up: clamp(clear.x),
         size: lift.x,
-        moving: a || b || c || d || e || f || g || h || bending || arriving || lowering || !!hold,
+        moving: a || b || c || d || e || f || g || h || bending || arriving || lowering,
       }
     },
   }
