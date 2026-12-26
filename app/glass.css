@@ -677,3 +677,4 @@ html[data-style=glass] { background:var(--background); }
 [data-style=glass] :is(.day-button span,.day-button strong) { transition:none; }
 /* Фото — свой слой видеокарты: перерисовка страницы (новый день, новый месяц) не трогает снимок. */
 [data-style=glass] .wallpaper { will-change:transform; }
+[data-style=glass] .wallpaper[data-baked] > div { visibility:hidden; }

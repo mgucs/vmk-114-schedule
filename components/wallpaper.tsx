@@ -11,20 +11,32 @@ export const WALLPAPER = `<div class="glass-campus" style="--photo-night:${photo
 // One object for good: React 19 compares dangerouslySetInnerHTML by the object, and a new {__html} on every render of
 // the page rebuilt the photo's layers (and repainted the whole photo) on each turn of the day and each clock tick.
 const html = {__html:WALLPAPER};
-// WebKit can repaint both full-screen gradients while a small foreground
-// control moves. Cache just the existing .glass-horizon paint for phones.
-// The photo, its filter and the user-adjustable shade stay on their CSS layers.
-function cacheHorizon(wall:HTMLDivElement){
-  const horizon=wall.querySelector<HTMLElement>('.glass-horizon')!;
+// On mobile WebKit a foreground animation can also composite the fixed
+// full-screen photo, colour filter and three overlays on every frame.
+// Paint the same CSS layers once at rest. The live CSS version stays in
+// charge during adjustments, rotation, missing images or a failed decode.
+function cacheWallpaper(wall:HTMLDivElement){
   const root=document.documentElement;
-  let timer=0;
-  function paint(){
+  const campus=wall.querySelector<HTMLElement>('.glass-campus')!;
+  const dim=wall.querySelector<HTMLElement>('.glass-dim')!;
+  const atmosphere=wall.querySelector<HTMLElement>('.glass-atmosphere')!;
+  const horizon=wall.querySelector<HTMLElement>('.glass-horizon')!;
+  const c=document.createElement('canvas');
+  c.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+  const picture=new Image();
+  let timer=0,revision=0;
+  async function paint(id:number){
     const width=wall.offsetWidth,height=wall.offsetHeight;
     if(!width || !height || width>=760 || root.dataset.style!=='glass')return;
-    const c=document.createElement('canvas');
-    c.width=192;
-    c.height=Math.round(height/width*c.width);
-    const ctx=c.getContext('2d');
+    const url=getComputedStyle(campus).backgroundImage.match(/^url\(["']?(.+?)["']?\)$/)?.[1];
+    if(!url)return;
+    if(picture.src!==url)picture.src=url;
+    await picture.decode();
+    if(id!==revision)return;
+    const ratio=Math.min(2,window.devicePixelRatio || 1);
+    c.width=Math.round(width*ratio);
+    c.height=Math.round(height*ratio);
+    const ctx=c.getContext('2d',{alpha:false});
     if(!ctx)return;
     const style=getComputedStyle(wall);
     const sky=style.backgroundColor,light=style.getPropertyValue('--lecture').trim();
@@ -40,40 +52,76 @@ function cacheHorizon(wall:HTMLDivElement){
     };
     const skyClear=clear(sky),lightClear=clear(light);
     const w=c.width,h=c.height;
+    const view=getComputedStyle(campus);
+    const cover=Math.max(w/picture.naturalWidth,h/picture.naturalHeight);
+    const iw=picture.naturalWidth*cover,ih=picture.naturalHeight*cover;
+    const y=parseFloat(view.backgroundPositionY)/100;
+    const saturation=Number(view.filter.match(/^saturate\((.+)\)$/)?.[1]??1);
+    // Safari versions without Canvas filters get the same CSS saturation
+    // matrix applied once on the pre-sized image.
+    if('filter' in ctx)ctx.filter=view.filter;
+    ctx.drawImage(picture,(w-iw)/2,(h-ih)*y,iw,ih);
+    if('filter' in ctx)ctx.filter='none';
+    if(ctx.filter===undefined && saturation!==1){
+      const pixels=ctx.getImageData(0,0,w,h),d=pixels.data;
+      for(let i=0;i<d.length;i+=4){
+        const grey=(.213*d[i]+.715*d[i+1]+.072*d[i+2])*(1-saturation);
+        d[i]=grey+saturation*d[i];d[i+1]=grey+saturation*d[i+1];d[i+2]=grey+saturation*d[i+2];
+      }
+      ctx.putImageData(pixels,0,0);
+    }
+    ctx.globalAlpha=1-Number(view.opacity)*(1-Number(getComputedStyle(dim).opacity));
+    ctx.fillStyle=sky;
+    ctx.fillRect(0,0,w,h);
+    const fog=ctx.createLinearGradient(0,0,0,h);
+    fog.addColorStop(0,sky);
+    fog.addColorStop(.32,style.getPropertyValue('--wp-wash').trim());
+    fog.addColorStop(.65,skyClear);
+    fog.addColorStop(1,sky);
+    ctx.globalAlpha=Number(getComputedStyle(atmosphere).opacity);
+    ctx.fillStyle=fog;
+    ctx.fillRect(0,0,w,h);
+    const strength=Number(getComputedStyle(horizon).opacity);
     // The same 100deg linear gradient and the default farthest-corner
     // ellipse at 0% 40% as in glass.css, in the same stacking order.
     const a=10*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a),l=(w*dx+h*dy)/2;
     const line=ctx.createLinearGradient(w/2-l*dx,h/2-l*dy,w/2+l*dx,h/2+l*dy);
     line.addColorStop(.2,skyClear);
     line.addColorStop(1,sky);
-    ctx.globalAlpha=.45;
+    ctx.globalAlpha=.45*strength;
     ctx.fillStyle=line;
     ctx.fillRect(0,0,w,h);
     ctx.scale(w,.6*h);
     const glow=ctx.createRadialGradient(0,2/3,0,0,2/3,.6*Math.SQRT2);
     glow.addColorStop(0,light);
     glow.addColorStop(1,lightClear);
-    ctx.globalAlpha=.1;
+    ctx.globalAlpha=.1*strength;
     ctx.fillStyle=glow;
     ctx.fillRect(0,0,1,5/3);
-    horizon.style.backgroundImage='url('+c.toDataURL()+')';
-    horizon.style.backgroundSize='100% 100%';
+    wall.append(c);
+    wall.setAttribute('data-baked','');
+  }
+  function reset(){
+    revision++;
+    clearTimeout(timer);
+    c.remove();
+    wall.removeAttribute('data-baked');
   }
   function invalidate(){
-    clearTimeout(timer);
-    horizon.style.removeProperty('background-image');
-    horizon.style.removeProperty('background-size');
-    if(root.dataset.style==='glass')timer=window.setTimeout(paint,150);
+    reset();
+    if(root.dataset.style==='glass')timer=window.setTimeout(()=>paint(revision).catch(()=>{}),220);
+    else c.width=c.height=0;
   }
   const size=new ResizeObserver(invalidate);
   size.observe(wall);
   const theme=new MutationObserver(invalidate);
-  theme.observe(root,{attributes:true,attributeFilter:['data-style','data-scheme','data-theme']});
-  return ()=>{clearTimeout(timer);size.disconnect();theme.disconnect();};
+  theme.observe(root,{attributes:true,attributeFilter:['data-style','data-scheme','data-theme','data-glass']});
+  theme.observe(wall,{attributes:true,attributeFilter:['style']});
+  return ()=>{reset();size.disconnect();theme.disconnect();};
 }
 export const Wallpaper = memo(function Wallpaper() {
   const ref=useRef<HTMLDivElement>(null);
-  useEffect(()=>cacheHorizon(ref.current!),[]);
+  useEffect(()=>cacheWallpaper(ref.current!),[]);
   return <>
     <div ref={ref} className="wallpaper" aria-hidden="true" dangerouslySetInnerHTML={html}/>
     <GlassOptics/>

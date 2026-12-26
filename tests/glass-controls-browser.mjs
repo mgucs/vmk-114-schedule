@@ -24,6 +24,26 @@ try {
   assert.equal(await dock.getByRole('tab').count(),3);
   // A tap must animate through the bar even if pointerup precedes the first frame.
   const bar=dock.locator('glass-tab-bar');
+  // At rest the ends of the pill and the track are concentric circles.
+  // Non-uniform scale on a taller lens can pass bounding-box checks while
+  // leaving a wide gap halfway round each corner.
+  const checkInset=async edge=>{
+    await page.waitForFunction(()=>{
+      const el=document.querySelector('.dock glass-tab-bar');
+      return el.x.settled && el.lift.settled && !el.lift.value && el.stretch<.003;
+    });
+    const gaps=await bar.evaluate((el,edge)=>{
+      const pill=el.shadowRoot.querySelector('[part=indicator]');
+      const a=el.getBoundingClientRect(),b=pill.getBoundingClientRect();
+      const style=getComputedStyle(pill);
+      const scale=new DOMMatrixReadOnly(style.transform);
+      const radius=parseFloat(style.borderTopLeftRadius);
+      return [b.top-a.top,a.bottom-b.bottom,edge==='left'?b.left-a.left:a.right-b.right,
+        a.height/2-radius*scale.a,a.height/2-radius*scale.d];
+    },edge);
+    assert(gaps.every(n=>Math.abs(n-4)<.1),'resting inset ('+edge+'): '+gaps);
+  };
+  await checkInset('left');
   await bar.evaluate(el=>{
     const lens=el.shadowRoot.querySelector('[part=lens]');
     const center=node=>{const r=node.getBoundingClientRect();return r.left+r.width/2;};
@@ -49,6 +69,7 @@ try {
   await page.getByRole('heading',{name:'Сессия',exact:true}).first().waitFor();
   await bar.locator('glass-tab[value=session][data-current]').waitFor();
   assert.deepEqual(await bar.evaluate(el=>{el.observer.disconnect();return el.highlights;}),['calendar','session']);
+  await checkInset('right');
   // Return before React has committed the first destination. A stale
   // transition must not win when its section finishes rendering.
   await bar.evaluate(el=>{
@@ -90,6 +111,12 @@ try {
   const target=await dock.getByRole('tab',{name:'Календарь'}).boundingBox();
   await page.mouse.move(source.x+source.width/2,source.y+source.height/2);
   await page.mouse.down();
+  // The lifted lens intentionally extends beyond the track.
+  await page.waitForFunction(()=>{
+    const el=document.querySelector('.dock glass-tab-bar');
+    const a=el.getBoundingClientRect(),b=el.shadowRoot.querySelector('[part=lens]').getBoundingClientRect();
+    return b.top<a.top-3 && b.bottom>a.bottom+3 && b.left<a.left-3;
+  });
   await page.mouse.move(target.x+target.width/2,target.y+target.height/2,{steps:10});
   await page.waitForFunction(({height,x})=>{
     const lens=document.querySelector('.dock glass-tab-bar')?.shadowRoot?.querySelector('[part=lens]')?.getBoundingClientRect();

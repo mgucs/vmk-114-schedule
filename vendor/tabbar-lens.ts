@@ -12,7 +12,7 @@ void main() { gl_Position = vec4(a, 0.0, 1.0); }
 const FRAGMENT = `#version 300 es
 precision highp float;
 uniform sampler2D uFront;
-uniform vec2 uSize, uCenter, uHalf;
+uniform vec2 uSize, uCenter, uHalf, uScale;
 uniform float uLift;
 uniform vec2 uTabs;
 out vec4 o;
@@ -39,13 +39,13 @@ vec4 ink(vec2 samplePx) {
 }
 vec4 tabSeen(vec2 p, vec2 h) {
   vec3 f = tabField(p, h);
-  if(f.z>=0.0)return ink(uCenter+p);
+  if(f.z>=0.0)return ink(uCenter+p*uScale);
   float within = -f.z;
   float size = 2.0 * min(h.x, h.y);
   float material = 0.2 * size * uLift * tabProfile(within, 0.16 * size);
   float content = 17.5 * uLift * tabProfile(within + material, 11.2);
   vec2 label = (p - f.xy * (material + content)) / (1.0 + .16 * uLift);
-  return ink(uCenter + label);
+  return ink(uCenter + label*uScale);
 }
 // GlassTabBar's seven spectral samples along the inner edge. The original
 // composites over a snapshot. Carry alpha here for the live glass below.
@@ -69,14 +69,20 @@ vec4 tabLens(vec2 p, vec2 h, float px) {
   }
   if (depth > 0.0 && depth < .8*px) {
     float cover = 1.0 - smoothstep(-.8*px, .8*px, f.z);
-    seen = mix(ink(uCenter+p), seen, cover);
+    seen = mix(ink(uCenter+p*uScale), seen, cover);
   }
   return seen;
 }
 void main() {
   vec2 st = gl_FragCoord.xy / vec2(textureSize(uFront, 0));
   vec2 point = vec2(st.x, 1.0 - 2.0 * st.y) * uSize;
-  o = tabLens(point - uCenter, uHalf, uSize.x/float(textureSize(uFront, 0).x));
+  // Use the CSS rim's local space so its stretched ends match exactly.
+  vec2 p = (point - uCenter) / uScale;
+  if (abs(p.x) >= uHalf.x || abs(p.y) >= uHalf.y) {
+    o = ink(point);
+    return;
+  }
+  o = tabLens(p, uHalf, uSize.x/float(textureSize(uFront, 0).x));
 }`;
 
 // Single-program version of the kit's engine. The GPU gets the two rows
@@ -117,7 +123,7 @@ export function tabProgram(canvas:HTMLCanvasElement){
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
   const uniform=(name:string)=>gl.getUniformLocation(program,name);
-  const center=uniform('uCenter'),half=uniform('uHalf'),lift=uniform('uLift');
+  const center=uniform('uCenter'),half=uniform('uHalf'),scale=uniform('uScale'),lift=uniform('uLift');
   return {
     upload(labels:HTMLCanvasElement,width:number,height:number,centers:number[]){
       canvas.width=labels.width;
@@ -128,10 +134,11 @@ export function tabProgram(canvas:HTMLCanvasElement){
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,labels);
       return gl.getError()===gl.NO_ERROR;
     },
-    render(x:number,y:number,w:number,h:number,amount:number){
+    render(x:number,y:number,w:number,h:number,sx:number,sy:number,amount:number){
       if(gl.isContextLost())return false;
       gl.uniform2f(center,x,y);
       gl.uniform2f(half,w/2,h/2);
+      gl.uniform2f(scale,sx,sy);
       gl.uniform1f(lift,Math.min(1,amount));
       gl.drawArrays(gl.TRIANGLES,0,3);
       return true;

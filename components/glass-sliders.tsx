@@ -33,7 +33,10 @@ function bindSelector(el:HTMLElement|null){
 function bindDock(el:HTMLElement|null){
   bindSelector(el);
   if(el)Object.assign(el,{dock:{
-    init:dockLens,track:{duration:.105,bounce:0},snap:{duration:.45,bounce:.14}
+    // GlassTabBar's settle and rise springs. A shorter tracking response
+    // limits finger lag on 60 Hz devices.
+    init:dockLens,track:{duration:.068,bounce:0},snap:{duration:.4,bounce:.15},
+    rise:{duration:.25,bounce:0},fade:{duration:.4,bounce:0}
   }});
 }
 

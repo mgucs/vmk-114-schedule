@@ -9,7 +9,9 @@ function raster(bar:HTMLElement,renderer:NonNullable<ReturnType<typeof tabProgra
   const width=bar.offsetWidth,height=bar.offsetHeight;
   const tabs=Array.from(bar.querySelectorAll('glass-tab'));
   if(!width || !height || tabs.length!==3)return;
-  const dpr=Math.min(3,Math.max(2,window.devicePixelRatio));
+  // Match GlassTabBar's 2x cap. A 3x screen otherwise shades 2.25 times
+  // as many pixels on every pointer movement for this small moving layer.
+  const dpr=2;
   const source=document.createElement('canvas');
   source.width=Math.round(width*dpr);
   source.height=Math.round(height*dpr)*2;
@@ -51,6 +53,14 @@ function raster(bar:HTMLElement,renderer:NonNullable<ReturnType<typeof tabProgra
 
 export function dockLens(shadow:ShadowRoot){
   const bar=shadow.host as HTMLElement;
+  // The host's light/standard modes disable live backdrop filters. That
+  // rule cannot cross the kit's shadow boundary. Preserve its regular fill.
+  const css=document.createElement('style');
+  const blur='var(--dock-blur,blur(20px) saturate(1.75))';
+  css.textContent=':host>gl-fx>.b{backdrop-filter:'+blur+'!important;-webkit-backdrop-filter:'+blur+'!important}';
+  shadow.append(css);
+  const pill=shadow.querySelector<HTMLElement>('[part=indicator]')!;
+  let pillWidth=0,pillHeight=0;
   const strip=document.createElement('span');
   strip.style.cssText='display:flex;position:absolute;inset:0;padding:inherit;z-index:1';
   const slot=shadow.querySelector('slot')!;
@@ -72,12 +82,15 @@ export function dockLens(shadow:ShadowRoot){
     try{
       renderer??=tabProgram(canvas);
       ready=!!renderer && !!raster(bar,renderer);
+      // Compile the actual draw path before the first press.
+      if(ready)renderer!.render(0,0,1,1,1,1,0);
     }catch{
       // The kit's native magnification remains available without WebGL.
       renderer?.destroy();
       renderer=undefined;
     }
   }
+  document.fonts.addEventListener('loadingdone',refresh);
   const resize=new ResizeObserver(refresh);
   resize.observe(bar);
   const theme=new MutationObserver(refresh);
@@ -91,16 +104,32 @@ export function dockLens(shadow:ShadowRoot){
   canvas.addEventListener('webglcontextlost',lost);
   canvas.addEventListener('webglcontextrestored',refresh);
   return {
+    // The resting inset is 4px all the way around, with circular ends.
+    // The lens grows another 8px per edge, as in GlassTabBar.
+    fit(w:number,h:number){
+      pillWidth=w;
+      pillHeight=h;
+      pill.style.width=w+'px';
+      pill.style.height=h+'px';
+      pill.style.borderRadius=h/2+'px';
+    },
+    place(x:number,y:number,w:number,h:number,lift:number){
+      if(lift*1.8>=1 || !pillWidth || !pillHeight)return;
+      const move='translate3d('+(x-pillWidth/2)+'px,'+(y-pillHeight/2)+'px,0)';
+      pill.style.transform=lift>0 ? move+' scale('+w/pillWidth+','+h/pillHeight+')' : move;
+    },
     draw(x:number,y:number,w:number,h:number,sx:number,sy:number,lift:number){
       if(!renderer || !ready)return false;
       if(lift<.015){rest();return true;}
-      if(!renderer.render(x,y,w*sx,h*sy,lift)){rest();return false;}
+      if(!renderer.render(x,y,w,h,sx,sy,lift)){rest();return false;}
       if(!canvas.parentNode){shadow.append(canvas);strip.style.opacity='0';}
       return true;
     },
     destroy(){
       canvas.removeEventListener('webglcontextlost',lost);
       canvas.removeEventListener('webglcontextrestored',refresh);
+      css.remove();
+      document.fonts.removeEventListener('loadingdone',refresh);
       theme.disconnect();
       resize.disconnect();
       rest();
