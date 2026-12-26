@@ -363,7 +363,11 @@ export default function Home() {
   },[]);
   // The new section slides in from the side it lies on in the tab bar.
   const [paneDir,setPaneDir] = useState('');
-  function switchTab(next:Section){if(next===tab)return;if(tab==='map'){setTab(next);return;}setPaneDir(sectionIndex(next)>sectionIndex(tab)?'right':'left');setTab(next);}
+  function switchTab(next:Section){
+    if(tab!=='map' && next!==tab)setPaneDir(sectionIndex(next)>sectionIndex(tab)?'right':'left');
+    // A quick return to the visible section must supersede a pending change.
+    setTab(next);
+  }
   const closePdf = React.useCallback(() => setPdfOpen(false), []);
   // The class before this one tells where the walk starts.
   function openRoom(room:string, date=today, start='') {

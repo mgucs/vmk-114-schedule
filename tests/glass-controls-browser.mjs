@@ -28,6 +28,12 @@ try {
     const lens=el.shadowRoot.querySelector('[part=lens]');
     const center=node=>{const r=node.getBoundingClientRect();return r.left+r.width/2;};
     const from=center(el.firstElementChild), to=center(el.lastElementChild);
+    // Opening a section must not flash the destination and jump back.
+    el.highlights=[];
+    el.observer=new MutationObserver(records=>{
+      for(const r of records)if(r.oldValue===null)el.highlights.push(r.target.getAttribute('value'));
+    });
+    el.observer.observe(el,{subtree:true,attributeFilter:['data-current'],attributeOldValue:true});
     el.addEventListener('pointerdown',()=>{
       const start=performance.now();
       function check(){
@@ -40,6 +46,19 @@ try {
   });
   await dock.getByRole('tab',{name:'Сессия'}).tap();
   await dock.locator('glass-tab-bar[data-crossed]').waitFor({timeout:2000});
+  await page.getByRole('heading',{name:'Сессия',exact:true}).first().waitFor();
+  await bar.locator('glass-tab[value=session][data-current]').waitFor();
+  assert.deepEqual(await bar.evaluate(el=>{el.observer.disconnect();return el.highlights;}),['calendar','session']);
+  // Return before React has committed the first destination. A stale
+  // transition must not win when its section finishes rendering.
+  await bar.evaluate(el=>{
+    for(const key of ['Home','End'])el.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
+  });
+  await page.waitForFunction(()=>{
+    const bar=document.querySelector('.dock glass-tab-bar');
+    return !bar.shadowRoot.querySelector('slot').parentElement.style.filter &&
+      bar.querySelector('[data-current]')?.getAttribute('value')==='session';
+  });
   await page.getByRole('heading',{name:'Сессия',exact:true}).first().waitFor();
   await dock.getByRole('tab',{name:'Расписание'}).tap();
   await page.locator('.pager > .current article.lesson .lesson-time').first().waitFor();
@@ -61,8 +80,17 @@ try {
     const lens=document.querySelector('.dock glass-tab-bar')?.shadowRoot?.querySelector('[part=lens]')?.getBoundingClientRect();
     return lens && lens.height>height && Math.abs(lens.x+lens.width/2-x)<12;
   },{height:source.height,x:target.x+target.width/2});
+  // The refraction follows the finger even before committing the new tab.
+  assert(await bar.evaluate(el=>{
+    const root=el.shadowRoot, filter=root.querySelector('#dock-optics');
+    return filter?.querySelector('feImage').getAttribute('href')?.startsWith('data:image/png') &&
+      Number(filter.querySelector('feOffset').getAttribute('dx'))>90 &&
+      Number(filter.querySelector('feDisplacementMap').getAttribute('scale'))>0 &&
+      root.querySelector('slot').parentElement.style.filter.includes('dock-optics');
+  }));
   await page.mouse.up();
   await page.locator('.term-pager .current .term-cal').waitFor();
+  await page.waitForFunction(()=>!document.querySelector('.dock glass-tab-bar').shadowRoot.querySelector('slot').parentElement.style.filter);
   assert(await page.locator('.term-pager .slide[inert] .term-cal').evaluateAll(cards=>
     cards.length>0 && cards.every(card=>card.offsetHeight>200)), 'adjacent months remain drawn during a swipe');
   await page.locator('.term-pager .current [aria-label="Следующий месяц"]').tap();

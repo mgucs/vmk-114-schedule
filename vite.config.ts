@@ -48,12 +48,52 @@ function liquidSelector():Plugin {
     enforce:'pre',
     transform(code,id){
       if(!id.split('?')[0].endsWith('/glassy-liquid/dist/components/selector.js'))return null;
-      const fixed=code
-        // A second drag can begin while the lens is still settling (e.g. after
-        // cancellation). Measure grip relative to the selected tab's center.
-        .replace('onSel ? this.x.value - x : 0','onSel ? g.x + g.width / 2 - x : 0')
-        .replace('moved ? this.indexAt(this.x.value)','moved ? this.indexAt(this.x.target)')
-        .replace('this.measure(true);','this.measure(this.geometry.length === 0);');
+      // Fail at build time if a kit upgrade changes an integration point.
+      let fixed=code.replaceAll('\r\n','\n');
+      function patch(before:string,after:string){
+        if(!fixed.includes(before))throw Error('glassy-liquid selector changed at '+before);
+        fixed=fixed.replaceAll(before,after);
+      }
+      // A second drag can begin while the lens is still settling (e.g. after
+      // cancellation). Measure grip relative to the selected tab's center.
+      patch('onSel ? this.x.value - x : 0','onSel ? g.x + g.width / 2 - x : 0');
+      patch('moved ? this.indexAt(this.x.value)','moved ? this.indexAt(this.x.target)');
+      patch('this.measure(true);','this.measure(this.geometry.length === 0);');
+      // Host value changes are already handled by attributeChanged. Rebuilding
+      // on every Phosphor path swap flashes the destination before the lens.
+      patch('new MutationObserver(() => this.collect())', `new MutationObserver(records => {
+        if (!this.dock || records.some(r => r.type === "childList"
+          ? r.target === this : r.target.parentElement === this)) this.collect();
+      })`);
+      // The dock uses the same spring and coordinates for the rim and the
+      // refracted strip. Bound the step after an expensive section mount.
+      patch('this.removeTask = addTask(this.task);', `
+        if (this.dock) {
+          this.drawDock ??= this.dock.init(this.shadow);
+          this.lensGlass = {backdrop:false};
+        }
+        this.removeTask = addTask(this.task);`);
+      patch('this.x.step(dt);', `
+        if (this.dock && !this.drag?.moved) {
+          const remaining = Math.abs(this.x.target - this.x.value);
+          dt = Math.min(dt, remaining > 70 ? .020 : remaining > 35 ? .028 : .05);
+        }
+        this.x.step(dt);`);
+      patch('Math.min(0.3, Math.abs(this.x.velocity)', 'Math.min(this.dock ? .11 : .3, Math.abs(this.x.velocity)');
+      patch('this.magnify(lift);','if (this.dock) this.drawDock(this.x.value, cy, lw, lh, lift); else this.magnify(lift);');
+      patch('lift > 0.05 ?', 'this.dock || lift > 0.05 ?');
+      patch(', springs.snap);', ', this.dock?.snap ?? springs.snap);');
+      patch('this.x.to(x, springs.track);','this.x.to(x, this.dock?.track ?? springs.track);');
+      // Reuse the fixed bar's pointerdown geometry throughout the gesture.
+      patch('const r = this.getBoundingClientRect();', `
+        if (this.dock && this.drag) return (clientX-this.left)*this.ratio;
+        const r = this.getBoundingClientRect();
+        if (this.dock) { this.left = r.left; this.ratio = this.offsetWidth/(r.width || 1); }`);
+      patch('return !!this.drag ||', 'return (!this.dock && !!this.drag) ||');
+      // An earlier tap must never lower a lens that is being pressed again.
+      patch('const x = this.localX(e.clientX);','if (this.dock) clearTimeout(this.releaseTimer); const x = this.localX(e.clientX);');
+      patch('this.select(i, true);\n      setTimeout(', 'this.select(i, true);\n      this.releaseTimer = setTimeout(');
+      patch('this.removeTask?.();', 'clearTimeout(this.releaseTimer); this.removeTask?.();');
       return {code:fixed,map:null};
     },
   };

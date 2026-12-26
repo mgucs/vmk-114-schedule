@@ -1,9 +1,10 @@
-import {startTransition} from 'react';
+import {startTransition,useOptimistic} from 'react';
 import {springs} from 'glassy-liquid';
 import {GlassTabBar,GlassTab,GlassSegmented,GlassSegment,GlassSwitch} from 'glassy-liquid/react';
 import {CalendarDotsIcon} from '@phosphor-icons/react/dist/csr/CalendarDots';
 import {ClockIcon} from '@phosphor-icons/react/dist/csr/Clock';
 import {GraduationCapIcon} from '@phosphor-icons/react/dist/csr/GraduationCap';
+import {dockLens} from './dock-lens';
 import './glass-sliders.css';
 export {GlassSlider} from 'glassy-liquid/react';
 
@@ -28,7 +29,22 @@ function bindSelector(el:HTMLElement|null){
   el?.addEventListener('touchstart',hold,{passive:false});
 }
 
+// Set before the custom element upgrades (the kit registers it asynchronously).
+function bindDock(el:HTMLElement|null){
+  bindSelector(el);
+  if(el)Object.assign(el,{dock:{
+    init:dockLens,track:{duration:.105,bounce:0},snap:{duration:.45,bounce:.14}
+  }});
+}
+
 export function GlassTabs<T extends string>({options,value,onValueChange,navigation,size,panelId,'aria-label':label}:TabsProps<T>) {
+  // A slow section may finish rendering after a newer tap. Keep the
+  // web component on the latest gesture throughout the transition.
+  const [picked,pick]=useOptimistic(value);
+  function openSection(key:string){
+    const item=options.find(o=>o.value===key);
+    if(item)startTransition(()=>{pick(item.value);onValueChange(item.value);});
+  }
   const select=(key:string)=>{
     const item=options.find(o=>o.value===key);
     if(item && item.value!==value)onValueChange(item.value);
@@ -37,13 +53,13 @@ export function GlassTabs<T extends string>({options,value,onValueChange,navigat
   // releases defer-hydration in its layout effect). Use VMK's CSS dock shadow
   // so startup never rasterizes the kit's large nine-slice shadow.
   if(navigation)return <nav className="tabs dock glass-controls" aria-label={label}>
-    <GlassTabBar defer-hydration="" shadow="var(--g-drop)" ref={bindSelector} aria-label={label} material="regular" value={value}
-      onValueChange={key=>startTransition(()=>select(key))}>
+    <GlassTabBar defer-hydration="" shadow="var(--g-drop)" engine="css" ref={bindDock} aria-label={label} material="regular" value={picked}
+      onValueChange={openSection}>
       {options.map(item=>{
         const Icon=icons[item.value as keyof typeof icons];
         return <GlassTab key={item.value} value={item.value} aria-label={item.label}
-          onClick={e=>{if(e.detail===0)select(item.value);}}>
-          <Icon aria-hidden weight={item.value===value?'fill':'regular'}/>{item.label}
+          onClick={e=>{if(e.detail===0)openSection(item.value);}}>
+          <span className="dock-glyph" aria-hidden="true"><Icon/><Icon weight="fill"/></span>{item.label}
         </GlassTab>;
       })}
     </GlassTabBar>

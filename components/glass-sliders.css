@@ -19,6 +19,12 @@
   }
   & :is(glass-tab-bar,glass-tab,glass-segmented,glass-segment,glass-slider,glass-switch) { touch-action:none; }
   & glass-tab-bar { width:100%; font-size:11px; padding:4px; }
+  /* Both weights stay mounted. The moving lens selects the glyph, so a
+     section render can't swap SVG paths ahead of it. */
+  & .dock-glyph { display:grid; width:24px; height:24px; }
+  & .dock-glyph svg { grid-area:1/1; width:100%; height:100%; transition:opacity .12s; }
+  & glass-tab:not([data-current]) .dock-glyph svg+svg,
+  & glass-tab[data-current] .dock-glyph svg:first-child { opacity:0; }
   /* WebKit's CSS renderer can leave text legible behind its regular material. */
   & .shell>.tabs.dock:has(glass-tab-bar[data-glass-engine=css]) {
     background:color-mix(in srgb,var(--background) 65%,transparent);
