@@ -551,10 +551,10 @@ html[data-style=glass] { background:var(--background); }
 [data-style=glass] .shell { --gutter:20px; max-width:660px; padding-left:20px; padding-right:20px; }
 [data-style=glass] .shell>.dock { left:50%; right:auto; bottom:calc(14px + env(safe-area-inset-bottom)); translate:-50% 0; display:flex; gap:0;
   width:min(344px,calc(100% - 48px)); height:62px; padding:6px; border:0; border-radius:31px;
-  background:linear-gradient(180deg,rgb(255 255 255 / .07),rgb(255 255 255 / 0) 55%), color-mix(in srgb,var(--background) 84%,transparent);
+  background:linear-gradient(180deg,rgb(255 255 255 / .07),rgb(255 255 255 / 0) 55%), color-mix(in srgb,var(--background) 74%,transparent);
   box-shadow:inset 0 0 0 1px rgb(255 255 255 / .09), inset 0 1px 0 rgb(255 255 255 / .14), 0 2px 6px rgb(0 0 0 / .22), 0 22px 44px -16px rgb(0 0 0 / .75);
   -webkit-backdrop-filter:none; backdrop-filter:none; }
-:root[data-style=glass][data-glass=full] .shell>.dock { background:linear-gradient(180deg,rgb(255 255 255 / .08),rgb(255 255 255 / 0) 55%), color-mix(in srgb,var(--background) 58%,transparent);
+:root[data-style=glass][data-glass=full] .shell>.dock { background:linear-gradient(180deg,rgb(255 255 255 / .08),rgb(255 255 255 / 0) 55%), color-mix(in srgb,var(--background) 52%,transparent);
   -webkit-backdrop-filter:blur(22px) saturate(1.6); backdrop-filter:blur(22px) saturate(1.6); }
 [data-style=glass] .dock-lens { display:block; position:absolute; z-index:0; top:6px; bottom:6px; left:6px; width:calc((100% - 12px) / 3); border-radius:25px;
   background:linear-gradient(180deg,rgb(255 255 255 / .17),rgb(255 255 255 / .07));
@@ -567,7 +567,7 @@ html[data-style=glass] { background:var(--background); }
 [data-style=glass] .dock button:active svg { transform:scale(.86); transition-duration:.1s; }
 [data-style=glass] .dock button[data-on] { color:var(--foreground); }
 [data-style=glass] .dock button[data-on] svg { color:var(--g-accent); }
-:root[data-scheme=light][data-style=glass] .shell>.dock { background:linear-gradient(180deg,rgb(255 255 255 / .6),rgb(255 255 255 / 0) 55%), color-mix(in srgb,var(--card) 88%,transparent);
+:root[data-scheme=light][data-style=glass] .shell>.dock { background:linear-gradient(180deg,rgb(255 255 255 / .6),rgb(255 255 255 / 0) 55%), color-mix(in srgb,var(--card) 79%,transparent);
   box-shadow:inset 0 0 0 1px rgb(0 0 0 / .06), inset 0 1px 0 rgb(255 255 255 / .9), 0 2px 6px rgb(20 40 60 / .1), 0 20px 40px -16px rgb(20 40 60 / .4); }
 :root[data-scheme=light][data-style=glass] .dock-lens { background:linear-gradient(180deg,#fff,rgb(255 255 255 / .75)); box-shadow:inset 0 0 0 1px rgb(0 0 0 / .05), 0 6px 14px -6px rgb(20 40 60 / .35); }
 :root[data-style=glass][data-glass=lite] .dock-lens { box-shadow:none; }
@@ -682,6 +682,10 @@ html[data-style=glass] { background:var(--background); }
 [data-style=glass] .day .empty p { text-wrap:balance; }
 [data-style=glass][data-theme=winter-evening] .settings-sheet { max-height:calc(100dvh - 26px - env(safe-area-inset-bottom)); overflow-y:auto; }
 [data-style=glass][data-theme=winter-evening] .settings-sheet > * { flex-shrink:0; }
+@media (prefers-reduced-transparency:reduce) {
+  :root[data-style=glass][data-scheme] .shell>.tabs.dock { background:var(--card); }
+}
+
 /* Nord's Snow Storm, Frost and Aurora colours. See brand/winter-credits.txt. */
 [data-theme=winter-evening] {
   --background:#0b172b; --foreground:#f2f6fc; --card:#192d46; --muted:#233b56;
@@ -714,6 +718,16 @@ html[data-style=glass] { background:var(--background); }
   }
   &[data-winter-view=alley] .glass-campus { background-image:var(--winter-alley); }
   &[data-winter-view=clock] .glass-campus { background-image:var(--winter-clock); }
+  &[data-winter-view=lights] .glass-campus { background-image:var(--winter-lights); background-position:50% 56%; }
+  &[data-winter-view=haze] .glass-campus { background-image:var(--winter-haze); background-position:50% 50%; }
+  & .winter-views { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  & .winter-views button { font-size:clamp(11px,3.35vw,13px); padding:0; }
+  /* Portrait cover shows only the muted centre of the clock photo.
+     Both CSS and the cached mobile canvas read these same local values. */
+  @media (orientation:portrait) {
+    &[data-winter-view=clock] .wallpaper { --background:#0b2145; --wp-wash:#12397485; }
+    &[data-winter-view=clock] .glass-campus { filter:saturate(1.11); }
+  }
   @media (prefers-reduced-motion:reduce), (prefers-reduced-transparency:reduce), print {
     & .wallpaper::before, & .wallpaper::after { display:none; }
   }
@@ -761,13 +775,22 @@ html[data-style=glass] { background:var(--background); }
     background:url('/brand/winter-skate.webp') no-repeat bottom 7px right 9px / 41px auto,var(--winter-ice);
     padding-bottom:44px;
   }
-  & .day>.event-line { padding:15px 18px; box-shadow:var(--winter-edge); background:linear-gradient(115deg,#7491cc33,transparent 65%),#0f243ef0; }
+  & .day>.event-line {
+    padding:15px 18px; box-shadow:var(--winter-edge);
+    background:linear-gradient(115deg,#7491cc33,transparent 65%),linear-gradient(98deg,#0f243eee 10%,#0f243edb 56%,#0f243eb0);
+  }
   & .day>.event-line time { color:var(--accent-ink); font-variant-numeric:tabular-nums; }
   & .event-line.credit { --event:#88cfe4; }
   & .event-line[data-exam] { --event:#f5bb64; }
   & .day>.event-line[data-exam] time { color:var(--g-accent); }
   & .lesson:not(.past,.current) { --g-tint:linear-gradient(124deg,#bddfff1f,transparent 65%); }
   & .lesson.current { --g-tint:linear-gradient(130deg,#ffcc801e,transparent 72%); }
+  & .day .list .lesson {
+    background:var(--g-tint,linear-gradient(transparent,transparent)),
+      linear-gradient(98deg,var(--c-fill) 12%,#0a1b30bc 57%,#0a1b3096);
+  }
+  & .day .list .lesson.past { background:linear-gradient(98deg,var(--c-past) 12%,#0b1c3296); }
+  & .week-list .week-day { background:linear-gradient(99deg,#13263de8 12%,#13263dd9 57%,#13263db5); }
   & .list .lesson:not(.lecture,.current), & .week-day { box-shadow:var(--winter-edge); }
   & .week-day.today .week-head { background:linear-gradient(112deg,#fcc57829,transparent); }
   & .gap .gap-label { color:#e4edf9; box-shadow:var(--winter-edge); }
@@ -775,8 +798,10 @@ html[data-style=glass] { background:var(--background); }
   /* A winter postcard. The silhouette stays below the text and the link. */
   & .day .empty {
     isolation:isolate; overflow:hidden; padding:24px 18px 62px; color:#d5e5f7;
-    background:radial-gradient(ellipse at 48% -15%,#4c7ba9b0,transparent 66%),
-      url('/brand/snow-far.webp') repeat top / 500px auto,linear-gradient(175deg,#0c2041f5 22%,#213e5ef5 70%,#456487f0);
+    background:radial-gradient(ellipse at 48% -15%,#4c7ba99c,transparent 66%),
+      url('/brand/snow-far.webp') repeat top / 500px auto,
+      linear-gradient(178deg,#0c204163 22%,#213e5e69 70%,#45648790),
+      linear-gradient(98deg,#0c2041ea 10%,#142f50cc 54%,#16365765);
     box-shadow:var(--winter-edge);
   }
   & .day .empty svg { display:none; }
@@ -788,7 +813,7 @@ html[data-style=glass] { background:var(--background); }
   & .day:is([data-scene=before],[data-scene=classes]) .empty::before { background-image:url('/brand/winter-moon.webp'); }
   & .day .empty::after {
     content:''; position:absolute; pointer-events:none; inset:auto -3px -2px; height:62px;
-    background:#0b1c34; z-index:-1;
+    background:linear-gradient(100deg,#0b1c34 12%,#0b1c34ef 58%,#0b1c34b3); z-index:-1;
     mask:url('/brand/winter-forest.webp') center bottom/100% 100% no-repeat,url('/brand/winter-forest.webp') center bottom/62% 70% repeat-x;
   }
   & .day .empty p { margin:8px auto 0; max-width:21ch; font-size:clamp(18px,4.7vw,22px); line-height:1.24; }

@@ -20,7 +20,7 @@ MGU, 5 декабря 2013
 https://www.flickr.com/photos/papaorhum/11232436825/
 Лицензия CC BY 2.0
 https://creativecommons.org/licenses/by/2.0/
-Для winter-alley.webp изменён формат. На сайте применяются кадрирование, тонировка и эффект снега.
+Для winter-alley.webp исходник увеличен и детализирован с помощью ImageGen. Часть деталей кадра и подпись перерисованы моделью. Автор оригинала — Oscar W. Rasson. На сайте применяются кадрирование, тонировка и эффект снега.
 
 Aleksandr Popov
 Clock tower at night
@@ -28,6 +28,20 @@ https://unsplash.com/photos/clock-tower-at-night-r_msplmHp7Y
 Unsplash License
 https://unsplash.com/license
 Для winter-clock.webp изменены размер и формат. На сайте применяются кадрирование, тонировка и эффект снега.
+
+Darya Grey_Owl
+Illuminated University in Moscow
+https://www.pexels.com/photo/illuminated-university-in-moscow-16763475/
+Pexels License
+https://www.pexels.com/license/
+Для winter-lights.webp изменены размер и формат. На сайте применяются кадрирование, тонировка и эффект снега.
+
+Vyacheslav Argenberg
+Moscow State University in winter haze, Moscow, Russia
+https://commons.wikimedia.org/wiki/File:Moscow_State_University_in_winter_haze,_Moscow,_Russia.jpg
+Лицензия CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Для winter-haze.webp изменены размер и формат. На сайте применяются кадрирование, тонировка и эффект снега.
 
 Цвета адаптированы из Nord
 https://github.com/nordtheme/nord/blob/develop/src/nord.css

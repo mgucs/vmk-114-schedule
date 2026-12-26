@@ -55,10 +55,11 @@
   & .dock-glyph svg { grid-area:1/1; width:100%; height:100%; }
   & glass-tab:not([data-current]) .dock-glyph svg+svg,
   & glass-tab[data-current] .dock-glyph svg:first-child { opacity:0; }
-  /* WebKit's CSS renderer can leave text legible behind its regular material. */
-  & .shell>.tabs.dock:has(vmk-glass-dock[data-glass-engine=css]) {
-    background:color-mix(in srgb,var(--background) 65%,transparent);
-  }
+  /* Use one theme-coloured material in the bar. A second backdrop here
+     multiplied the library's grey material into an almost opaque surface. */
+  & vmk-glass-dock { --dock-fill:color-mix(in srgb,var(--background) 71%,transparent); }
+  &[data-scheme=light] vmk-glass-dock { --dock-fill:color-mix(in srgb,var(--card) 78%,transparent); }
+  &[data-scheme=dark] vmk-glass-dock .dock-label { text-shadow:0 1px 4px #0008; }
   & vmk-glass-dock, & vmk-glass-segmented { contain:layout; }
   & vmk-glass-segmented { padding:2px; width:100%; min-width:0; font-size:13px; }
   & glass-segment { padding-inline:5px; }
@@ -66,6 +67,10 @@
   & .stats-controls vmk-glass-segmented { flex:1 1 190px; }
   & vmk-glass-segmented[data-moving] { z-index:1; }
   & .settings-sheet > vmk-glass-segmented { width:calc(100% - 36px); }
+  & .settings-sheet vmk-glass-segmented:has(glass-segment:nth-child(5)) {
+    font-size:clamp(11px,3.35vw,13px);
+    & glass-segment { padding-inline:1px; }
+  }
   & vmk-glass-segmented[data-size=sm] { width:138px; --glass-segmented-height:34px; }
   & .dayhead:has(vmk-glass-segmented) { height:auto; min-height:62px; gap:2px 6px; }
   & .dayhead:has(vmk-glass-segmented) h1 { grid-area:1/1; font-size:clamp(23px,7vw,31px); }

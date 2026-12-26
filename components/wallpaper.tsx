@@ -6,7 +6,7 @@ import {GlassOptics} from './glass-optics';
 const photo = (name:string) => `url('${import.meta.env.BASE_URL}brand/${name}')`;
 // The photo is sharp everywhere, under the classes too: their cards carry a dense backing of their own. The soft
 // (blurred) copy that used to lie under the classes read as a haze over the building and is gone.
-export const WALLPAPER = `<div class="glass-campus" style="--photo-night:${photo('msu-night.webp')};--photo-day:${photo('msu-day.webp')};--winter-night:${photo('winter-night.webp')};--winter-sky:${photo('winter-sky.webp')};--winter-alley:${photo('winter-alley.webp')};--winter-clock:${photo('winter-clock.webp')}"></div><div class="glass-dim"></div><div class="glass-atmosphere"></div><div class="glass-horizon"></div>`;
+export const WALLPAPER = `<div class="glass-campus" style="--photo-night:${photo('msu-night.webp')};--photo-day:${photo('msu-day.webp')};--winter-night:${photo('winter-night.webp')};--winter-sky:${photo('winter-sky.webp')};--winter-alley:${photo('winter-alley.webp')};--winter-clock:${photo('winter-clock.webp')};--winter-lights:${photo('winter-lights.webp')};--winter-haze:${photo('winter-haze.webp')}"></div><div class="glass-dim"></div><div class="glass-atmosphere"></div><div class="glass-horizon"></div>`;
 
 // One object for good: React 19 compares dangerouslySetInnerHTML by the object, and a new {__html} on every render of
 // the page rebuilt the photo's layers (and repainted the whole photo) on each turn of the day and each clock tick.

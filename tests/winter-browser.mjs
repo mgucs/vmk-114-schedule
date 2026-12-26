@@ -20,12 +20,15 @@ try {
     await page.locator('.wallpaper[data-baked]').waitFor({state:'attached'});
   };
   await checkPicture('night');
-  for(const [label,name] of [['Часы','clock'],['ГЗ МГУ','night'],['Аллея','alley']]){
+  await page.setViewportSize({width:320,height:740});
+  assert(await views.locator('.dock-label').evaluateAll(nodes=>nodes.length===5 && nodes.every(n=>n.scrollWidth<=n.parentElement.clientWidth+1)));
+  for(const [label,name] of [['Часы','clock'],['Огни','lights'],['Туман','haze'],['ГЗ МГУ','night'],['Аллея','alley']]){
     await views.getByRole('tab',{name:label}).tap();
     await checkPicture(name);
   }
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({state:'hidden'});
+  await page.setViewportSize({width:390,height:844});
   await page.reload();
   await checkPicture('alley');
   assert.equal(await page.locator('html').getAttribute('data-theme'),'winter-evening');

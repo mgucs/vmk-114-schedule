@@ -33,6 +33,7 @@ export function LiquidSlider(){
 
 const winterViews=[
   {value:'msu',label:'ГЗ МГУ'}, {value:'alley',label:'Аллея'}, {value:'clock',label:'Часы'},
+  {value:'lights',label:'Огни'}, {value:'haze',label:'Туман'},
 ];
 function WinterView(){
   const kit=useGlassControls();
@@ -43,7 +44,7 @@ function WinterView(){
     setView(key);
   };
   return kit?<kit.GlassTabs aria-label="Зимний пейзаж" value={view} options={winterViews} onValueChange={select}/>:
-    <div className="scheme-switch" role="radiogroup" aria-label="Зимний пейзаж">
+    <div className="scheme-switch winter-views" role="radiogroup" aria-label="Зимний пейзаж">
       {winterViews.map(({value,label})=><button key={value} role="radio" aria-checked={view===value} onClick={()=>select(value)}>{label}</button>)}
     </div>;
 }
