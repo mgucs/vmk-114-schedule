@@ -840,7 +840,7 @@ h1 .h-month { display:none; }
 .session-what li small { display:block; width:auto; padding-left:0; }
 
 /* ——— Calendar tab: the month first (it turns sideways), then the chosen day, three facts and the year's dates ——— */
-.tabs button { width:min(104px,25%); }
+.tabs button { width:min(128px,33.333%); }
 .term { padding:6px 0 0; }
 .term-sub { margin:2px 0 0; color:var(--muted-foreground); font-size:14px; }
 /* Месяцы — тот же пейджер, что дни на главной (snap-pager.tsx), и страницы устроены так же, как .pager > .slide:
@@ -1116,88 +1116,13 @@ button.changed-note span { margin-left:auto; font-weight:700; text-decoration:un
 .tag.class { color:var(--muted-foreground); }
 /* Карта открывается только из аудитории: вверху кнопка назад. */
 .map-back { display:inline-flex; align-items:center; gap:2px; margin:4px 0 10px -6px; padding:6px 12px 6px 6px; border:0; border-radius:999px; background:var(--muted); color:var(--foreground); font-size:14px; font-weight:650; }
-/* ——— «Полезное» ——— */
-.useful { padding-bottom:20px; }
-.useful-card { display:block; margin:0 0 10px; padding:14px 16px; border-radius:18px; background:var(--card); box-shadow:var(--shadow); font-size:14px; line-height:1.45; }
-.useful-card p { margin:4px 0 0; color:var(--muted-foreground); }
-.useful-card header { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:2px 10px; }
-.useful-card header b { font-size:16px; font-weight:750; letter-spacing:-.01em; }
-.useful-card header span { color:var(--muted-foreground); font-size:12.5px; }
-.useful-card.subject.other { opacity:.72; }
-.useful-hero { display:flex; flex-direction:column; gap:12px; margin-top:14px; }
-.useful-hero b { font-size:20px; font-weight:800; letter-spacing:-.02em; }
-.useful-h { display:flex; align-items:center; gap:8px; margin:22px 0 10px; font-size:18px; font-weight:750; letter-spacing:-.02em; }
-.useful-list { display:flex; flex-direction:column; }
-.useful-links, .useful-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
-.useful-links a, .useful-actions a { display:inline-flex; align-items:center; gap:4px; padding:6px 11px; border-radius:999px; background:var(--muted); color:var(--foreground); font-size:13px; font-weight:600; text-decoration:none; }
-.useful-links a.useful-primary, .useful-actions a.useful-primary { background:var(--foreground); color:var(--background); }
-.useful-terms { display:inline-flex; margin-bottom:10px; }
-.useful-columns { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-.useful-columns small { color:var(--muted-foreground); font-size:12px; font-weight:650; text-transform:uppercase; letter-spacing:.04em; }
-.useful-columns p { margin:3px 0 0; color:var(--foreground); font-weight:550; }
-.useful-rule { margin-top:12px!important; }
-.useful-rule b { color:var(--foreground); }
-.useful-note { border-top:1px solid var(--border); padding:9px 0; }
-.useful-note:first-of-type { margin-top:10px; }
-.useful-note summary, .useful-books summary { display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:650; list-style:none; }
-.useful-note summary::-webkit-details-marker, .useful-books summary::-webkit-details-marker { display:none; }
-.useful-note summary::after, .useful-books summary::after { content:'›'; margin-left:auto; color:var(--muted-foreground); font-size:18px; transition:transform .25s; }
-.useful-note[open] summary::after, .useful-books[open] summary::after { transform:rotate(90deg); }
-.useful-books ol { margin:10px 0 0; padding-left:20px; color:var(--muted-foreground); }
-.useful-books li { margin:3px 0; }
-@media (max-width:380px) { .useful-columns { grid-template-columns:1fr; } }
-[data-style=glass] .useful-card { background:var(--c-fill); box-shadow:var(--c-shadow); border-radius:22px; }
-
-[data-style=glass] .useful-links a, [data-style=glass] .useful-actions a { background:var(--g-chip); }
-[data-style=glass] .useful-links a.useful-primary, [data-style=glass] .useful-actions a.useful-primary { background:var(--foreground); color:var(--background); }
-[data-style=glass] .useful-h, [data-style=glass] .useful .term-sub { text-shadow:var(--g-text-shadow); }
-/* «Полезное»: фильтры семестра и потока, дерево папок CSDrive */
-.useful-filters { position:sticky; top:8px; z-index:4; display:flex; flex-wrap:wrap; gap:8px; margin:16px 0 4px; }
-.useful-filters .term-years { background:var(--card); box-shadow:var(--shadow); }
-.useful-sections { display:flex; flex-direction:column; margin-top:10px; border-top:1px solid var(--border); }
-.useful-folder { border-bottom:1px solid var(--border); }
-.useful-folder .useful-folder { border-bottom:0; }
-.useful-folder > summary { display:flex; align-items:center; gap:6px; padding:9px 2px; cursor:pointer; list-style:none; font-weight:650; font-size:14px; }
-.useful-folder > summary::-webkit-details-marker { display:none; }
-.useful-folder > summary .chev { flex-shrink:0; color:var(--muted-foreground); transition:transform .2s; }
-.useful-folder[open] > summary .chev { transform:rotate(90deg); }
-.useful-folder > summary span { flex:1; min-width:0; }
-.useful-folder > summary small { padding:1px 7px; border-radius:999px; background:var(--muted); color:var(--muted-foreground); font-size:11.5px; font-weight:650; font-variant-numeric:tabular-nums; }
-.useful-folder .useful-folder > summary { padding:7px 2px; font-weight:600; font-size:13.5px; }
-.useful-folder-body { display:flex; flex-direction:column; gap:2px; padding:0 0 8px 14px; border-left:1.5px solid var(--border); margin-left:7px; }
-.useful-file { display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto auto; column-gap:8px; align-items:center; padding:6px 8px; border-radius:10px; color:var(--foreground); text-decoration:none; font-size:13.5px; line-height:1.3; }
-.useful-file:hover { background:var(--muted); }
-.useful-file > svg:first-child { grid-row:1/3; color:var(--muted-foreground); }
-.useful-file > svg:last-child { display:none; }
-.useful-file span { overflow-wrap:anywhere; }
-.useful-file small { grid-column:2; color:var(--muted-foreground); font-size:11.5px; }
-.useful-file.folder-only { padding:9px 2px; border-bottom:1px solid var(--border); border-radius:0; font-weight:600; }
-.useful-empty { margin:6px 0; color:var(--muted-foreground); font-size:13px; }
-[data-style=glass] .useful-filters .term-years { background:var(--g-fill); -webkit-backdrop-filter:var(--g-blur); backdrop-filter:var(--g-blur); box-shadow:var(--g-lip), var(--g-drop); }
-[data-style=glass] .useful-file:hover { background:var(--g-chip); }
-/* «Полезное»: лектор, карточки преподавателей, закрытая часть */
-.useful-lecturer { display:flex; align-items:center; gap:6px; margin:6px 0 0!important; color:var(--foreground)!important; font-size:13px; font-weight:600; }
-.useful-lecturer svg { color:var(--muted-foreground); }
-.useful-folder > summary .lock { flex-shrink:0; color:var(--muted-foreground); }
-.useful-card.teacher { padding:0; }
-.useful-card.teacher > summary { display:flex; align-items:center; gap:8px; padding:13px 14px; cursor:pointer; list-style:none; }
-.useful-card.teacher > summary::-webkit-details-marker { display:none; }
-.useful-card.teacher > summary .chev { flex-shrink:0; color:var(--muted-foreground); transition:transform .2s; }
-.useful-card.teacher[open] > summary .chev { transform:rotate(90deg); }
-.useful-card.teacher > summary span { display:flex; flex:1; min-width:0; flex-direction:column; gap:2px; }
-.useful-card.teacher > summary b { font-size:15px; font-weight:700; }
-.useful-card.teacher > summary small { color:var(--muted-foreground); font-size:12.5px; line-height:1.3; }
-.useful-card.teacher > summary em { flex-shrink:0; padding:2px 8px; border-radius:999px; background:var(--lecture); color:var(--lecture-ink); font-size:12px; font-style:normal; font-weight:700; }
-.teacher-body { padding:0 14px 12px; }
-.teacher-body > p { margin:0 0 4px; }
-.teacher-body a { color:var(--foreground); }
-.useful-filters { row-gap:6px; }
-/* Закреплённые фильтры «Полезного» — одна панель, а не пилюли поверх содержимого. */
-.useful-filters { padding:6px; border-radius:22px; background:color-mix(in srgb,var(--background) 88%,transparent); box-shadow:0 8px 24px -14px #0008; }
-.useful-filters .term-years { box-shadow:none; background:color-mix(in srgb,var(--foreground) 7%,transparent); }
-[data-style=glass] .useful-filters { background:var(--g-thick); -webkit-backdrop-filter:var(--g-blur-thick); backdrop-filter:var(--g-blur-thick); box-shadow:var(--g-lip), var(--g-drop); }
-[data-style=glass] .useful-filters .term-years { background:var(--g-chip); -webkit-backdrop-filter:none; backdrop-filter:none; box-shadow:none; }
-
+/* Programme codes belong to the group name in the master’s PDFs. */
+.groups-sheet :is(.course-groups,.master-groups) { display:grid; gap:10px; min-width:0; }
+.groups-sheet .master-groups .group-tiles { grid-template-columns:repeat(auto-fit,minmax(min(97px,100%),1fr)); gap:6px; }
+.groups-sheet .master-groups .group-tiles button { min-width:0; font-size:14px; letter-spacing:-.02em; }
+.groups-sheet .personal-hint { margin:2px 0 0; }
+[data-style=glass] .groups-sheet .master-groups .group-tiles { grid-template-columns:repeat(auto-fit,minmax(min(97px,100%),1fr)); }
+[data-style=glass] .groups-sheet .master-groups .group-tiles button { max-width:none; min-height:40px; font-size:14px; aspect-ratio:auto; border-radius:20px; }
 /* The cross of every window: a finger-sized target (44 px), not just the 16 px icon. */
 [data-slot=dialog-content] > [data-slot=dialog-close] { top:6px; right:6px; display:grid; place-items:center; width:44px; height:44px; border-radius:50%; opacity:.8; }
 [data-slot=dialog-content] > [data-slot=dialog-close] svg { width:20px!important; height:20px!important; }

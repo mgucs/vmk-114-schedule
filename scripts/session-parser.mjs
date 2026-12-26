@@ -16,13 +16,13 @@ function linesOf(items, tolerance = 5) {
   return lines.map(l => ({y:l.y, text:clean(join(l.items))}));
 }
 
-async function pages(pdfjs, data) {
+export async function pages(pdfjs, data) {
   const doc = await pdfjs.getDocument({data:new Uint8Array(data), isEvalSupported:false, useSystemFonts:true, verbosity:0}).promise;
   try {
     const out = [];
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n), height = page.view[3];
-      const items = (await page.getTextContent()).items.filter(i => i.str?.trim()).map(i => ({str:i.str, x:i.transform[4], y:height-i.transform[5], width:i.width, cx:i.transform[4]+i.width/2}));
+      const items = (await page.getTextContent()).items.filter(i => i.str?.trim()).map(i => ({str:i.str, x:i.transform[4], y:height-i.transform[5], width:i.width, height:i.height, cx:i.transform[4]+i.width/2}));
       out.push({items, ...borders(await page.getOperatorList(), pdfjs.OPS, height)});
     }
     return out;
@@ -40,13 +40,13 @@ function boxAt({horizontal, vertical}, x, y) {
 const inside = (item, box) => item.cx > box.left && item.cx < box.right && item.y > box.top && item.y < box.bottom + 2;
 
 // Group numbers of the header row; a number may be split into pieces ("1" "07").
-function groupColumns(page) {
+function groupColumns(page, course) {
   const found = [];
-  for (const item of page.items.filter(i => /^1\d{0,2}$/.test(i.str.trim()))) {
+  for (const item of page.items.filter(i => /^[1-4]\d{0,2}$/.test(i.str.trim()))) {
     const box = boxAt(page, item.cx, item.y-2);
     if (!box || box.right-box.left > 700 || found.some(c => Math.abs(c.left-box.left) < 2 && Math.abs(c.top-box.top) < 2)) continue;
     const text = page.items.filter(i => inside(i, box)).sort((a,b) => a.x-b.x).map(i => i.str.trim()).join('');
-    if (/^1\d\d$/.test(text)) found.push({group:text, ...box, x:(box.left+box.right)/2});
+    if (/^[1-4]\d\d$/.test(text) && Number(text[0])===course) found.push({group:text, ...box, x:(box.left+box.right)/2});
   }
   return found;
 }
@@ -130,15 +130,15 @@ function withTimes(items) {
 
 // Timetable grid → {year, entries:{group:[{date, time, room, subject, teachers}]}}.
 // Several tables may stand one under another, each with its own row of group numbers.
-export async function parseGrid(pdfjs, data) {
+export async function parseGrid(pdfjs, data, course=1) {
   const all = await pages(pdfjs, data);
   const text = all.flatMap(p => p.items.map(i => i.str)).join(' ');
-  const year = academicYear(text);
+  const year = academicYear(text) || academicYear(text.replace(/\s+/g, ''));
   if (!year) throw Error('Не удалось определить учебный год расписания сессии.');
   const defaultTime = (text.match(/НАЧАЛО\s+ЭКЗАМЕНОВ\s+(\d{1,2})[.:](\d{2})/i) || []).slice(1).map((s,i) => i ? s : s.padStart(2,'0')).join(':');
   const entries = {};
   for (const page of all) {
-    const cols = groupColumns(page);
+    const cols = groupColumns(page, course);
     if (!cols.length) continue;
     for (const col of cols) {
       // The table of this header: its dates stand left of its first group, down to the next header.

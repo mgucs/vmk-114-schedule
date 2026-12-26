@@ -2,14 +2,14 @@ import {Action,useGlassControls} from '@/components/glass-controls';
 import React, {createContext, lazy, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties} from 'react';
 import {ArrowUpRight, Ellipsis, CalendarDays, CalendarRange, ChevronDown, GraduationCap, History, ChevronLeft, ChevronRight, RefreshCw, Share2, WifiOff, X} from 'lucide-react';
 import {Dialog, DialogContent, DialogTitle, DialogDescription} from '@/components/ui/dialog';
-import {coursePdf,isFiit,cleanTitle, groupSchedule, teacherRows, verification} from '@/lib/schedule-model.mjs';
+import {coursePdf,groupLabel,isFiit,cleanTitle, groupSchedule, teacherRows, verification} from '@/lib/schedule-model.mjs';
 import {ThemeButton,useCalendarExport,useIconPicker} from '@/components/personal-controls';
 import {HomeworkButton,HomeworkEditor,useHomework,type Task} from '@/components/homework';
 import {Deferred} from '@/components/deferred';
 import {useSearch} from '@/components/search';
 import {useSubgroups} from '@/components/subgroups';
 import {dayGlance, duration, focusDate, lessonsOn, minutes, roomFor} from '@/lib/day-glance.mjs';
-import {dayKind, isStacked, termEnd, validTerm, weekOf} from '@/lib/term.mjs';
+import {dayKind, isStacked, validTerm, weekOf} from '@/lib/term.mjs';
 import type {Session} from '@/components/session';
 import {isCurrent} from '@/lib/session-state';
 import {OpenTeacher, TeacherName, useTeacherCard} from '@/components/teacher';
@@ -20,7 +20,7 @@ import {UpdateEntry, pdfsAfter, changeLabels, type Change} from '@/components/ch
 import {weekDates} from '@/lib/term-stats.mjs';
 import {eventsOn} from '@/lib/events.mjs';
 import {applyAnnouncedLessons} from '@/lib/announced-lessons.mjs';
-import {announcedSession, announcedRoom, announcedTime, announcedType} from '@/lib/announced-credits.mjs';
+import {sessionAgenda, announcedRoom, announcedTime, announcedType} from '@/lib/announced-credits.mjs';
 import {AbsenceButton, AbsenceHistory, absenceDays, absenceId, useAbsences} from '@/components/attendance';
 import {SnapPager, type PagerHandle} from '@/components/snap-pager';
 import {LiveDay, setLiveDay} from '@/components/live-day';
@@ -36,7 +36,6 @@ import type {Lesson, Schedule, Table, Faculty, Snapshot} from '@/lib/schedule-ty
 const SessionView = lazy(() => import('@/components/session').then(m=>({default:m.SessionView})));
 const TermCalendar = lazy(() => import('@/components/term-calendar').then(m=>({default:m.TermCalendar})));
 const StatsDialog = lazy(() => import('@/components/term-stats').then(m=>({default:m.StatsDialog})));
-const UsefulView = lazy(() => import('@/components/useful').then(m=>({default:m.UsefulView})));
 const PdfViewer = lazy(() => import('@/components/pdf-viewer').then(m=>({default:m.PdfViewer})));
 // three.js is loaded only when the map is opened.
 const CampusMap = lazy(() => import('@/components/campus-map').then(m => ({default:m.CampusMap})));
@@ -88,7 +87,8 @@ function readFaculty(snapshot:Snapshot) {
     contacts:f.contacts && typeof f.contacts.room==='string' ? f.contacts : null, session, archive:Array.isArray(f.archive) ? f.archive.filter(valid) : []};
 }
 // detectedAt of the newest VMK update whose marks the user has hidden.
-const loadSeen = (course:number) => readStorage(course===2?storageKeys.seenSecond:storageKeys.seenChanges) || '';
+const changesKey = (course:number) => course===1?storageKeys.seenChanges:storageKeys.seenChanges+'-'+course;
+const loadSeen = (course:number) => readStorage(changesKey(course)) || '';
 const fold = (s:string) => s.toLowerCase().replace(/ё/g,'е');
 const surnames = (detail:string) => (teacherRows(detail) as {teacher:string}[]).map(r => r.teacher.replace(/^(?:\S+\s+)*?([А-ЯЁ][а-яё]{3,})(?:\s+[А-ЯЁ].*)?$/, '$1')).filter(s => /^[А-ЯЁ][а-яё]{3,}$/.test(s));
 const months = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
@@ -104,18 +104,31 @@ function noticeFor(notices:string[], lesson:Lesson, date:string) {
 // Groups that share lectures form a stream; in the PDF each stream has its own page.
 function streams(table:Table) {
   const pages = new Map<number,string[]>();
-  for (const [name, g] of Object.entries(table.groups)) pages.set(g.page, [...(pages.get(g.page) || []), name]);
-  return [...pages].sort((a, b) => a[0]-b[0]).map(([page, groups], i, all) => {
+  for (const [name,g] of Object.entries(table.groups)) {
+    // In the non-integrated master’s PDF each group has its own page.
+    const page=Number(name)>=700 ? Number(name[0])-6 : g.page;
+    pages.set(page,[...(pages.get(page)||[]),name]);
+  }
+  return [...pages].sort((a,b)=>a[0]-b[0]).map(([page,groups],i,all)=>{
     groups.sort();
-    const fiit = groups.every(isFiit);
-    return {page, groups, title:fiit ? 'ФИИТ' : `${i+1} поток`, range:`${groups[0]}–${groups.at(-1)}`, total:all.length};
+    const masters=Number(groups[0])>=700;
+    const title=masters ? page+' курс' : groups.every(isFiit) ? 'ФИИТ' : (i+1)+' поток';
+    const range=Number(groups[0])>=300 ? groups.length+' '+plural(groups.length,['группа','группы','групп']) : groups[0]+'–'+groups.at(-1);
+    return {page,groups,title,range,total:all.length};
   });
 }
-// The group window: every stream at once, a row of seven tiles each; the chosen group is filled.
-function GroupPicker({list, current, onPick}:{list:ReturnType<typeof streams>; current:string; onPick:(group:string)=>void}) {
-  return <>{list.map(stream => <section className="stream" key={stream.page} aria-label={`${stream.title}, группы ${stream.range}`}>
+function CourseSwitch({title,options,value,select}:{title:string; options:{value:string;label:string}[]; value:string; select:(id:string)=>void}) {
+  const kit=useGlassControls();
+  if(options.length<2)return null;
+  if(kit)return <kit.GlassTabs aria-label={title} value={value} onValueChange={select} options={options}/>;
+  return <div className="agenda-tabs" role="group" aria-label={title}>{options.map(o=>
+    <button key={o.value} aria-pressed={value===o.value} onClick={()=>select(o.value)}>{o.label}</button>)}</div>;
+}
+
+function GroupPicker({table,list,current,onPick}:{table:Table;list:ReturnType<typeof streams>; current:string; onPick:(group:string)=>void}) {
+  return <>{list.map(stream => <section className="stream" key={stream.page} aria-label={stream.title+', '+stream.range}>
     <div className="stream-head"><strong>{stream.title}</strong><span>{stream.range}</span></div>
-    <div className="group-grid group-tiles">{stream.groups.map(name => <button key={name} aria-pressed={name===current} onClick={() => onPick(name)}>{name}</button>)}</div>
+    <div className="group-grid group-tiles">{stream.groups.map(name => <button key={name} aria-pressed={name===current} onClick={() => onPick(name)}>{groupLabel(table,name)}</button>)}</div>
   </section>)}</>;
 }
 // "МГУ" theme: photo of the Main Building behind the header and the emblem as a watermark.
@@ -197,10 +210,10 @@ export default function Home() {
   const tick = useCallback(()=>{setClock(clockMoscow());setToday(isoMoscow());},[]);
   useEffect(()=>{tick();const timer=setInterval(tick,15000);return()=>clearInterval(timer);},[tick]);
   const [group,setGroupState] = useState(()=>new URLSearchParams(location.search).get('g') || loadGroup());
-  const {saved,firstTable,secondTable,course,busy,online,message,setMessage,syncError,offlineReady,pdfUrl,pdfError,refresh} = useScheduleSync(tick,group);
+  const {saved,courses,course,busy,online,message,setMessage,syncError,offlineReady,pdfUrl,pdfError,refresh} = useScheduleSync(tick,group);
   // null = follow the current time (today, or the next teaching day once today's classes are over).
   const [pinned,setPinned] = useState<string|null>(null);
-  const [tab,setTab] = useState<'schedule'|'calendar'|'session'|'info'|'map'>('schedule'), [mapFrom,setMapFrom] = useState<Section>('schedule'), [mapTarget,setMapTarget] = useState<{to:string; from:string|null; n:number}|null>(null);
+  const [tab,setTab] = useState<Section|'map'>('schedule'), [mapFrom,setMapFrom] = useState<Section>('schedule'), [mapTarget,setMapTarget] = useState<{to:string; from:string|null; n:number}|null>(null);
   const [view,setView] = useState('day');
   const [changesOpen,setChangesOpen] = useState(false);
   useEffect(()=>{const open=()=>setChangesOpen(true);window.addEventListener('vmk-open-changes',open);return()=>window.removeEventListener('vmk-open-changes',open);},[]);
@@ -209,25 +222,29 @@ export default function Home() {
   // The first visit opens the group window by itself (onboarding.tsx); until a group is picked it cannot be closed.
   const [onboarding,setOnboarding] = useState(needsOnboarding);
   const kit=useGlassControls();
-  const [pickerCourse,setPickerCourse] = useState(course), [groupsOpen,setGroupsOpen] = useState(onboarding);
+  const [pickerCourse,setPickerCourse] = useState(Number(group[0])===8 && course===7 ? 8 : course), [groupsOpen,setGroupsOpen] = useState(onboarding);
   const table = useMemo(()=>applyAnnouncedLessons(saved.snapshot.schedule),[saved.snapshot.schedule]);
   const faculty = useMemo(() => readFaculty(saved.snapshot), [saved.snapshot]);
-  const pickerTable = pickerCourse===2 && secondTable ? secondTable : firstTable;
-  const pickerStreams = useMemo(()=>streams(pickerTable),[pickerTable]);
+  // Integrated master’s years have separate PDFs. Both other master’s years share one.
+  const available=[1,2,3,4,5,6,7,8].filter(n=>n<7 ? !!courses[n] : Object.keys(courses[7]?.schedule.groups || {}).some(g=>Number(g[0])===n));
+  const selectedCourse=available.includes(pickerCourse) ? pickerCourse : course;
+  const masters=selectedCourse>=5;
+  const pickerTable=courses[Math.min(selectedCourse,7)].schedule;
+  const pickerStreams=useMemo(()=>streams(pickerTable).filter(s=>selectedCourse<7 || s.page===selectedCourse-6),[pickerTable,selectedCourse]);
   const streamList = useMemo(() => streams(table), [table]);
   // One object while nothing in it changes: the days it gives (lessonsOn) are kept per object.
   const data = useMemo(() => ({...groupSchedule(table,group), term:faculty.term}) as Schedule & {term:Faculty['term']|null}, [table, group, faculty.term]);
-  const groupName = String(data.group);
+  const groupName = String(data.group), label=data.label;
   const absences = useAbsences();
   const [absencesOpen,setAbsencesOpen] = useState(false);
   const missedDays = useMemo(()=>absenceDays(absences.marked,groupName),[absences.marked,groupName]);
   const officialWinter = [faculty.session,...faculty.archive].find(s=>isCurrent(s,data.year) && s?.season==='winter');
-  const groupAgenda = announcedSession(groupName,data.year,officialWinter);
+  const groupAgenda = useMemo(()=>sessionAgenda(groupName,data.year,officialWinter),[groupName,data.year,officialWinter]);
   const history = saved.snapshot.history;
   const updatedPdfs = useMemo(()=>pdfsAfter(history,asset(coursePdf(course)),course), [history,course]);
 
   // Latest version of every class changed by a VMK update within the last week.
-  const seenKey = course===2?storageKeys.seenSecond:storageKeys.seenChanges;
+  const seenKey = changesKey(course);
   const [seen,setSeen] = useState(()=>loadSeen(course));
   useEffect(()=>setSeen(loadSeen(course)),[course]);
   // Updates of the last week that were not hidden: their classes are marked, and a banner names them.
@@ -242,7 +259,7 @@ export default function Home() {
   const appIcon=useIconPicker();
   // Search looks at the current teaching week; on Sunday that is the coming one.
   const searchWeek=Array.from({length:6},(_,i)=>addDays(today,i-weekday(today)+(weekday(today)===6?7:0)));
-  const search=useSearch({table,term:faculty.term,dates:searchWeek,today,clock,group:groupName,room:(name,date,start)=><LessonAt.Provider value={{date,start}}><Room room={name}/></LessonAt.Provider>});
+  const search=useSearch({table,course,term:faculty.term,dates:searchWeek,today,clock,group:groupName,room:(name,date,start)=><LessonAt.Provider value={{date,start}}><Room room={name}/></LessonAt.Provider>});
   function setGroup(name:string){setGroupState(name);setGroupsOpen(false);setMessage('');writeStorage(storageKeys.group,name);if(onboarding){markOnboarded();setOnboarding(false);}}
   const focus = focusDate(data,today,clock) as string;
   const selected = pinned ?? focus;
@@ -260,8 +277,6 @@ export default function Home() {
   const freshNotices = faculty.notices.filter(n=>!readNotices.includes(n));
   const [statsOpen,setStatsOpen] = useState(false), [moreOpen,setMoreOpen] = useState(false);
   const [contactsOpen,setContactsOpen] = useState(false), [shared,setShared] = useState('');
-  // Lecturer of each subject this term, by the first letters of its name.
-  const lecturers = useMemo(() => Object.fromEntries(data.lessons.filter(l=>l.type==='lecture').flatMap(l=>{const t=(teacherRows(l.detail) as {teacher:string}[])[0]?.teacher;return t?[[cleanTitle(l).toLowerCase().replace(/ё/g,'е').replace(/[^а-я]/g,'').slice(0,12),t]]:[];})), [data.lessons]);
   const teacherCard = useTeacherCard({table, session:isCurrent(faculty.session,data.year) ? faculty.session : null, dates:searchWeek, term:faculty.term, room:(name,day,start)=><LessonAt.Provider value={{date:searchWeek[day],start}}><Room room={name}/></LessonAt.Provider>});
   const status = verification(saved.snapshot);
   // Places of this group's timetable the server could not read with confidence.
@@ -278,7 +293,7 @@ export default function Home() {
   async function shareGroup(){
     const url=location.origin+import.meta.env.BASE_URL+'?g='+groupName;
     try{
-      if(navigator.share){await navigator.share({title:`Расписание ВМК · группа ${groupName}`,url});return;}
+      if(navigator.share){await navigator.share({title:`Расписание ВМК · группа ${label}`,url});return;}
       await navigator.clipboard.writeText(url);setShared('Ссылка скопирована');
     }catch(error){if(!(error instanceof DOMException && error.name==='AbortError'))setShared(url);}
   }
@@ -341,7 +356,7 @@ export default function Home() {
   useEffect(()=>{
     const params=new URLSearchParams(location.search), wanted=params.get('g');
     if(!wanted)return;
-    if(Object.hasOwn(firstTable.groups,wanted)|| (secondTable && Object.hasOwn(secondTable.groups,wanted)))setGroup(wanted);
+    if(Object.values(courses).some(s=>Object.hasOwn(s.schedule.groups,wanted)))setGroup(wanted);
     params.delete("g");window.history.replaceState(null,'',location.pathname+(params.size?'?'+params:'')+location.hash);
   },[]);
   // The new section slides in from the side it lies on in the tab bar.
@@ -392,8 +407,8 @@ export default function Home() {
   function eventLines(date:string) {
     return [
       ...eventsOn(groupName,date).map(e=><p key={e.title} className={`event-line ${e.kind}`}>{e.title}</p>),
-      ...groupAgenda.filter(e=>e.date===date).map(e=><p key={e.time} className={`event-line ${e.retake || e.commission ? 'colloquium' : 'credit'}`}>
-        <span>{announcedTime(e)} · {announcedType(e)} · {e.subject}{e.note && ` (${e.note})`}<small>{[announcedRoom(e), e.teacher, 'По объявлению'].filter(Boolean).join(' · ')}</small></span>
+      ...groupAgenda.filter(e=>e.date===date).map(e=><p key={[e.time,e.subject,e.room].join()} className={`event-line ${e.retake || e.commission ? 'colloquium' : 'credit'}`}>
+        <span>{announcedTime(e)} · {announcedType(e)} · {e.subject}{e.note && ` (${e.note})`}<small>{[announcedRoom(e), e.teacher, e.official?'ВМК':'По объявлению'].filter(Boolean).join(' · ')}</small></span>
       </p>),
     ];
   }
@@ -448,7 +463,7 @@ export default function Home() {
   return <OpenRoom.Provider value={openRoom}><OpenTeacher.Provider value={teacherCard.open}><Wallpaper/><div className="shell" data-pane={paneDir}>
     <MsuDecor/>
     <header className="topbar">
-      <Action className="brand" onClick={()=>{setPickerCourse(course);setGroupsOpen(true);}} aria-label={`Группа ${groupName}, сменить`}><span className="brandmark" aria-hidden="true"><i style={{maskImage:`url(${asset('brand/vmk-mark.png')})`, WebkitMaskImage:`url(${asset('brand/vmk-mark.png')})`}}/></span><span><small className="glass-only">МГУ · ВМК<i className={`brand-status ${tone}`} aria-hidden="true"/></small><strong>{groupName} группа <ChevronDown size={14}/></strong></span></Action>
+      <Action className="brand" onClick={()=>{setPickerCourse(Number(groupName[0]));setGroupsOpen(true);}} aria-label={`Группа ${label}, сменить`}><span className="brandmark" aria-hidden="true"><i style={{maskImage:`url(${asset('brand/vmk-mark.png')})`, WebkitMaskImage:`url(${asset('brand/vmk-mark.png')})`}}/></span><span><small className="glass-only">МГУ · ВМК<i className={`brand-status ${tone}`} aria-hidden="true"/></small><strong>{label}{course<=4?' группа':''} <ChevronDown size={14}/></strong></span></Action>
       <div className="header-actions">
         <a className="vmk-link" href="https://cs.msu.ru/studies/schedule" target="_blank" rel="noreferrer" aria-label="Расписание на сайте ВМК">ВМК<ArrowUpRight size={13}/></a>
         {search.button}
@@ -464,17 +479,14 @@ export default function Home() {
 
     <SectionTabs value={tab==='map' ? mapFrom : tab} onChange={switchTab}/>
 
-    {tab==='map' ? <><Action className="map-back" onClick={()=>{setTab(mapFrom);scrollTo({top:0});}}><ChevronLeft size={18}/>{mapFrom==='calendar'?'Календарь':mapFrom==='session'?'Сессия':mapFrom==='info'?'Полезное':'Расписание'}</Action><Deferred fallback={<p className="personal-hint">Загружаем карту…</p>}><CampusMap target={mapTarget?.to ?? null} fromHint={mapTarget?.from ?? null} key={mapTarget?.n ?? 0}>
+    {tab==='map' ? <><Action className="map-back" onClick={()=>{setTab(mapFrom);scrollTo({top:0});}}><ChevronLeft size={18}/>{mapFrom==='calendar'?'Календарь':mapFrom==='session'?'Сессия':'Расписание'}</Action><Deferred fallback={<p className="personal-hint">Загружаем карту…</p>}><CampusMap target={mapTarget?.to ?? null} fromHint={mapTarget?.from ?? null} key={mapTarget?.n ?? 0}>
       {nextLesson && <button onClick={()=>openRoom(roomFor(nextLesson,subgroups.selected),today,nextLesson.start)}>К паре {nextLesson.start}: {roomFor(nextLesson,subgroups.selected)}</button>}
     </CampusMap></Deferred></> : tab==='calendar' ? <main className="session-main pane" key="calendar">
       <Deferred fallback={<p role="status">Загружаем календарь…</p>}><TermCalendar term={faculty.term} sessions={[faculty.session, ...faculty.archive].filter((s):s is Session=>!!s)} group={groupName} today={today} academicYear={data.year}
         classesOn={date=>lessonsOn(data,date).length} dataKey={saved.snapshot.attemptedAt+groupName} openDay={date=>{setView('day');go(date);setTab('schedule');scrollTo({top:0});}}/></Deferred>
       <Action className="changes-button stats-open" onClick={()=>setStatsOpen(true)}><CalendarRange size={17}/><span><b>Сколько пар</b><small>по предметам и в сравнении с другими группами</small></span><ChevronRight size={18}/></Action>
-    </main> : tab==='info' ? <main className="session-main pane" key="info">
-      <Deferred fallback={<p role="status">Загружаем материалы…</p>}><UsefulView table={table} group={groupName} streams={streamList.map(s=>({title:s.title, groups:s.groups}))}/></Deferred>
     </main> : tab==='session' ? <main className="session-main pane" key="session">
-      <Deferred fallback={<p role="status">Загружаем сессию…</p>}><SessionView session={faculty.session} archive={faculty.archive} lecturers={lecturers} subjects={[...new Set(data.lessons.map(l=>cleanTitle(l)))]} group={groupName} today={today} academicYear={data.year} classesEnd={termEnd(faculty.term)}
-        room={(name,date,start)=><LessonAt.Provider value={{date,start}}><Room room={name}/></LessonAt.Provider>} teacher={name=><TeacherName name={name}/>}/></Deferred>
+      <Deferred fallback={<p role="status">Загружаем сессию…</p>}><SessionView key={groupName} session={faculty.session} archive={faculty.archive} group={groupName} groupLabel={label} today={today} academicYear={data.year}/></Deferred>
     </main> : <>
     <div className={`heading ${view}`}>
       <div className="heading-text">
@@ -518,7 +530,7 @@ export default function Home() {
     <main ref={scheduleArea}>
       {recent.length>0 && <section className="changes-banner" aria-label="Изменения расписания">
         <div><b>ВМК изменил расписание{unseen[0] ? ` · от ${unseen[0].date}` : ''}</b>
-        <span>У группы {groupName}: {recent.length} {plural(recent.length,['изменение','изменения','изменений'])}. {[...new Set(recent.map(c=>shortDays[c.day]))].join(', ')} — отмечены в расписании.</span></div>
+        <span>У группы {label}: {recent.length} {plural(recent.length,['изменение','изменения','изменений'])}. {[...new Set(recent.map(c=>shortDays[c.day]))].join(', ')} — отмечены в расписании.</span></div>
         <div className="changes-banner-actions"><Action onClick={()=>setChangesOpen(true)}>Что поменялось</Action><button className="quiet" onClick={hideChanges}>Убрать отметки</button></div>
       </section>}
       {freshNotices.length>0 && <section className="notices" aria-label="Объявления ВМК">
@@ -590,7 +602,7 @@ export default function Home() {
     {/* «Ещё»: everything that is not the day's classes, out of the way. A row closes the sheet and opens its own window. */}
     <Dialog open={moreOpen} onOpenChange={setMoreOpen}><DialogContent className="changes-dialog more-sheet">
       <DialogTitle>Ещё</DialogTitle>
-      <DialogDescription className="sr-only">Пропуски, изменения, подгруппы, учебная часть, PDF и статус расписания</DialogDescription>
+      <DialogDescription className="sr-only">Пропуски, изменения, подгруппы, учебная часть, диски, PDF и статус расписания</DialogDescription>
       <div className="more-list" onClick={e=>{if((e.target as Element).closest('button,a'))setMoreOpen(false);}}>
         <button type="button" aria-label="Пропуски" onClick={()=>setAbsencesOpen(true)}>Пропуски</button>
         {history.length>0 && <button className={Date.now()-Date.parse(history[0].detectedAt)<RECENT?'fresh-changes':''} onClick={()=>setChangesOpen(true)}>Изменения расписания</button>}
@@ -601,6 +613,8 @@ export default function Home() {
         {pdfUrl && <button onClick={()=>setPdfOpen(true)}>PDF расписания</button>}
         {faculty.contacts && <button onClick={()=>setContactsOpen(true)}>Учебная часть</button>}
         {appIcon.button}
+        <a href="https://disk.yandex.ru/d/uBxTJDaahuSjZA" target="_blank" rel="noreferrer">Открытый диск CSDrive<ArrowUpRight size={15}/></a>
+        <a href="https://disk.yandex.ru/d/wZ0NoHzZeySMqw" target="_blank" rel="noreferrer">Закрытый диск SCSD<ArrowUpRight size={15}/></a>
         <a href="https://cs.msu.ru/studies/schedule" target="_blank" rel="noreferrer">Расписание на сайте ВМК<ArrowUpRight size={15}/></a>
       </div>
       <button className={`more-status ${tone}`} onClick={()=>{setMoreOpen(false);setStatusOpen(true);}}>
@@ -609,7 +623,7 @@ export default function Home() {
       <AppVersion/>
     </DialogContent></Dialog>
     <Dialog open={changesOpen} onOpenChange={setChangesOpen}><DialogContent className="changes-dialog wide"><DialogTitle>Изменения расписания</DialogTitle><DialogDescription>Что ВМК поменял в каждой новой версии PDF: было → стало. Сначала твоя группа, остальные — кнопками.</DialogDescription>
-      {history.length ? history.map((entry,i)=><UpdateEntry key={entry.detectedAt} open={i===0} entry={entry} group={groupName} all={Object.keys(table.groups)}
+      {history.length ? history.map((entry,i)=><UpdateEntry table={table} course={course} key={entry.detectedAt} open={i===0} entry={entry} group={groupName}
         pdf={updatedPdfs[i]}/>)
         : <p className="personal-hint">С момента запуска проверки ВМК расписание не менял. Сейчас на сайте версия от {data.sourceDate}.</p>}
       {history.length>0 && (recent.length>0
@@ -620,10 +634,15 @@ export default function Home() {
     <Dialog open={groupsOpen} onOpenChange={open=>{if(open || !onboarding)setGroupsOpen(open);}}><DialogContent className="changes-dialog groups-sheet" showCloseButton={!onboarding} onOpenAutoFocus={e=>{if(onboarding)e.preventDefault();}}>
       {onboarding ? <><DialogTitle>Какая у тебя группа?</DialogTitle><DialogDescription>Расписание ВМК. Сменить группу можно в любой момент — нажми на её номер вверху.</DialogDescription></>
         : <><DialogTitle>Группа</DialogTitle><DialogDescription>Расписание всех групп доступно и без интернета.</DialogDescription></>}
-      {(()=>{const mine=!onboarding && pickerCourse===course && streamList.find(st=>st.groups.includes(groupName));return mine && <div className="groups-current glass-only"><b>{groupName}</b><span>{mine.title}<br/>группы {mine.range}</span></div>;})()}
-      {secondTable && (kit?<kit.GlassTabs aria-label="Курс" value={String(pickerCourse)} onValueChange={v=>setPickerCourse(Number(v) as 1|2)} options={[{value:"1",label:"1 курс"},{value:"2",label:"2 курс"}]}/>: <div className="agenda-tabs" role="group" aria-label="Курс">{[1,2].map(n=><button key={n} aria-pressed={pickerCourse===n} onClick={()=>setPickerCourse(n)}>{n} курс</button>)}</div>)}
-      <GroupPicker list={pickerStreams} current={onboarding ? '' : groupName} onPick={setGroup}/>
-      {!onboarding && pickerCourse===course && <Action className="share-group" onClick={shareGroup}><Share2 size={16}/> Поделиться группой {groupName}</Action>}
+      {available.some(n=>n>=5) && <CourseSwitch title="Программа" options={[{value:'b',label:'Бакалавриат'},{value:'m',label:'Магистратура'}]} value={masters?'m':'b'}
+        select={id=>setPickerCourse(available.find(n=>(n>=5)===(id==='m')) || 1)}/>}
+      <CourseSwitch key={masters?'m':'b'} title="Курс" value={String(selectedCourse)} select={id=>setPickerCourse(Number(id))}
+        options={available.filter(n=>(n>=5)===masters).map(n=>({value:String(n),label:n<=4?n+' курс':n<=6?'ИМ '+(n-4):'М '+(n-6)}))}/>
+      {masters && <p className="personal-hint">{selectedCourse<=6?'Интегрированная магистратура':'Неинтегрированная магистратура'} · {(selectedCourse-5)%2+1} курс</p>}
+      <div className={masters?'master-groups':'course-groups'}>
+        <GroupPicker table={pickerTable} list={pickerStreams} current={onboarding ? '' : groupName} onPick={setGroup}/>
+      </div>
+      {!onboarding && Number(groupName[0])===selectedCourse && <Action className="share-group" onClick={shareGroup}><Share2 size={16}/> Поделиться группой {label}</Action>}
       {shared && <p className="personal-hint share-result">{shared}</p>}
     </DialogContent></Dialog>
   </div></OpenTeacher.Provider></OpenRoom.Provider>;

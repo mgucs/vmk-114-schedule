@@ -4,7 +4,7 @@ import {root,setup} from './browser-config.mjs';
 
 const snapshot=JSON.parse(await readFile(root+'/source.json','utf8'));
 const shell=JSON.parse(await readFile(root+'/precache.json','utf8'));
-const optional=/^(map\/|vendor\/pdf|assets\/(campus-map|pdf-viewer|session|personal|useful|term-calendar|term-stats)-)/;
+const optional=/^(map\/|vendor\/pdf|assets\/(campus-map|pdf-viewer|session|personal|term-calendar|term-stats)-)/;
 assert(!Object.keys(shell).some(name=>optional.test(name)));
 const requests=[];
 let mode='ok', served=structuredClone(snapshot);

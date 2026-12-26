@@ -5,8 +5,10 @@ import {DEFAULT_GROUP, HISTORY_LIMIT, PARSER_VERSION, diffTables, validHistory, 
 
 export const PAGE = 'https://cs.msu.ru/studies/schedule';
 export function readMetadata(html, course = 1) {
-  if (!Number.isInteger(course) || course < 1 || course > 6) throw Error('Неверный номер курса.');
-  const section = html.split(/Бакалавриат и интегрированные магистры/i)[1]?.split(/Магистратура и второе высшее образование/i)[0];
+  if (!Number.isInteger(course) || course < 1 || course > 7) throw Error('Неверный номер курса.');
+  const section = course===7
+    ? html.split(/Магистратура и второе высшее образование/i)[1]?.split(/<h2\b/i)[0]
+    : html.split(/Бакалавриат и интегрированные магистры/i)[1]?.split(/Магистратура и второе высшее образование/i)[0];
   if (!section) throw Error('На сайте ВМК изменился раздел расписаний.');
   const date = section.replace(/<[^>]*>/g,' ').match(/Расписание\s+обновлено\s+(\d{2}\.\d{2}\.\d{4})/i)?.[1];
   if (!date) throw Error('Не найдена дата обновления на сайте ВМК.');
@@ -14,6 +16,7 @@ export function readMetadata(html, course = 1) {
   // Match a range within the requested course, even when its last group changes.
   const ranges = anchors.filter(([, , label]) => {
     const text = label.replace(/<[^>]*>/g,'').replace(/&nbsp;|&#160;/g,' ');
+    if(course===7) return /магистратура\s*\(неинтегрированная\).*расписание занятий/i.test(text.replace(/\s+/g,' '));
     const range = text.match(/\b(\d{3})\s*(?:[–—-]|&ndash;|&#8211;)\s*(\d{3})\b/);
     return range && Number(range[1])===course*100+1 && Number(range[2])>Number(range[1]) && Number(range[2])<(course+1)*100;
   });
@@ -59,22 +62,24 @@ export function previousTable(previous, course=1) {
   return null;
 }
 
-// Every successful check downloads and parses the PDF, even if its URL/date did not change.
+// Always verify the bytes. A silent PDF replacement can keep the same date and URL.
 // When VMK publishes a new date or a different PDF, the exact differences of every group are recorded.
-export async function checkSource({course=1, previous, parse, fetcher = fetch, now = () => new Date().toISOString()}) {
+export async function checkSource({course=1, previous, parse, reuse = false, page, fetcher = fetch, now = () => new Date().toISOString()}) {
   const before = previousTable(previous,course);
   const history = validHistory(previous?.history) ? previous.history : [];
   try {
-    const html = await download(fetcher, PAGE, 'text/html', 2_000_000);
+    const html = await (page ?? download(fetcher, PAGE, 'text/html', 2_000_000));
     const metadata = readMetadata(html.toString('utf8'),course);
     const pdf = await download(fetcher, metadata.url, 'application/pdf', 8_000_000);
     if (pdf.subarray(0,5).toString() !== '%PDF-') throw Error('Вместо PDF получен другой файл.');
     const hash = createHash('sha256').update(pdf).digest('hex');
-    const parsed = await parse(pdf);
+    const unchanged = reuse && before?.hash===hash && before.parserVersion===PARSER_VERSION
+      && previous.schema===3 && !previous.parseWarnings?.some(w=>!w.id);
+    const parsed = unchanged ? before : await parse(pdf);
     const attemptedAt = now();
     const savedAt = before?.hash === hash ? before.savedAt : attemptedAt;
     // A group that looks misread keeps its previous timetable (lib/guard.mjs) instead of breaking the site.
-    const guarded = guardGroups(parsed.groups, before);
+    const guarded = unchanged ? {groups:before.groups} : guardGroups(parsed.groups, before?.year===parsed.year ? before : null);
     const schedule = {year:parsed.year, groups:guarded.groups, sourceDate:metadata.date, sourceUrl:metadata.url, hash, savedAt, parserVersion:PARSER_VERSION};
     if (!validTable(schedule,course)) throw Error('Не удалось проверить полноту расписания.');
     let nextHistory = history;
@@ -87,7 +92,7 @@ export async function checkSource({course=1, previous, parse, fetcher = fetch, n
       nextHistory = [{date:metadata.date, previousDate:before.sourceDate || null, detectedAt:attemptedAt, pdfChanged, changes}, ...history].slice(0, HISTORY_LIMIT);
     }
     // Places that look misread: shown in the app next to the class and in the GitHub log.
-    const parseWarnings = [...guarded.notes, ...checkTable(schedule.groups)].slice(0, 60);
+    const parseWarnings = unchanged ? previous.parseWarnings || [] : [...guarded.notes, ...checkTable(schedule.groups)].slice(0, 60);
     return {pdf, snapshot:{schema:3, status:'ok', attemptedAt, checkedAt:attemptedAt, error:null, date:metadata.date, url:metadata.url, hash, schedule, history:nextHistory, parseWarnings}};
   } catch (error) {
     if (!before) throw error;

@@ -25,8 +25,7 @@ try {
   await nav.getByRole('tab',{name:'Календарь'}).focus();
   await page.keyboard.press('ArrowRight');
   await page.locator('section.session').waitFor();
-  await nav.getByRole('tab',{name:'Полезное'}).tap();
-  await page.locator('main h1').getByText('Полезное').waitFor();
+  assert.equal(await nav.getByRole('tab').count(),3);
   await nav.getByRole('tab',{name:'Расписание'}).tap();
   const more=async name=>{
     await page.getByRole('button',{name:'Ещё',exact:true}).tap();

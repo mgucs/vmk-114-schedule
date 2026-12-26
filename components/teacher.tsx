@@ -16,11 +16,12 @@ export function TeacherName({name}:{name:string}) {
   return <button className="teacher-link" onClick={event=>{event.stopPropagation();open(name);}}>{name}</button>;
 }
 
-type Row = {key:string; day:number; start:string; end:string; title:string; type:string; teacher:string; room:string; groups:string[]};
+type Row = {key:string; day:number; start:string; end:string; title:string; type:string; teacher:string; room:string; groupText:string};
 // "This week" is the week the search uses (the coming one on Sunday); session is only the current one.
 export function useTeacherCard({table, session, dates, term, room}:{table:any; session:Session|null; dates:string[]; term:any; room:(name:string, day:number, start:string)=>ReactNode}) {
   const [name, setName] = useState('');
-  const index = useMemo(() => searchIndex(table) as Row[], [table]);
+  const open = !!name;
+  const index = useMemo(() => open ? searchIndex(table) as Row[] : [], [table,open]);
   const key = name ? personKey(name) : '';
   const found = key ? people[key] : undefined;
   // Only while a card is open: otherwise every redraw of the page (each turn of a day) went through the whole course.
@@ -29,13 +30,13 @@ export function useTeacherCard({table, session, dates, term, room}:{table:any; s
   const examSubjects = [...new Set(exams.map(e => e.name))];
   const dialog = <Dialog open={!!name} onOpenChange={open=>{if(!open)setName('');}}><DialogContent className="changes-dialog teacher-card">
     <DialogTitle>{found?.name || person(name)}</DialogTitle>
-    <DialogDescription>{found ? [found.position, found.degree].filter(Boolean).join(' · ') || 'Сотрудник ВМК' : 'Нет в справочнике сотрудников ВМК — возможно, преподаёт с другого факультета.'}</DialogDescription>
+    <DialogDescription>{found ? [found.position, found.degree].filter(Boolean).join(' · ') || 'Сотрудник ВМК' : 'Ссылка на профиль преподавателя пока недоступна.'}</DialogDescription>
     {examSubjects.length > 0 && <p className="teacher-exam">Принимает экзамен: {examSubjects.join(', ')}</p>}
     {classes.length > 0 && <section className="teacher-classes">
       <h4>Пары на неделе</h4>
       <ul>{classes.map(r => <li key={r.key}>
         <span className="teacher-when">{shortDays[r.day]} {r.start}</span>
-        <span className="teacher-what"><strong>{r.title}</strong><small>{r.groups.length > 4 ? `${r.groups[0]}–${r.groups.at(-1)}` : r.groups.join(', ')}</small></span>
+        <span className="teacher-what"><strong>{r.title}</strong><small>{r.groupText}</small></span>
         {r.room && <span onClick={()=>setName('')}>{room(r.room, r.day, r.start)}</span>}
       </li>)}</ul>
     </section>}

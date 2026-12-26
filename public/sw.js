@@ -53,7 +53,7 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
 self.addEventListener('fetch',event=>{
  const request=event.request,url=new URL(request.url);
  if(request.method!=='GET'||!inScope(url))return;
- if(url.pathname.endsWith('/source.json')||url.pathname.endsWith('/latest.pdf')||url.pathname.endsWith('/archive/course2.pdf'))return;
+ if(url.pathname.endsWith('/source.json')||url.pathname.endsWith('/latest.pdf')||/\/archive\/course\d+\.pdf$/.test(url.pathname))return;
  if(/\/saved-schedule-[a-f0-9]{64}\.pdf$/.test(url.pathname)){event.respondWith((async()=>await (await caches.open(DATA)).match(url.href)||new Response('PDF не сохранён',{status:404}))());return;}
  const path=url.pathname.slice(new URL(scope).pathname.length), revision=Object.hasOwn(runtime,path)&&runtime[path];
  if(revision && request.mode!=='navigate' && !request.headers.has('range')){

@@ -1,7 +1,21 @@
 import assert from 'node:assert/strict';
-import {setup} from './browser-config.mjs';
+import {readFile} from 'node:fs/promises';
+import {root,setup} from './browser-config.mjs';
 
-const {browser,base}=await setup();
+const snapshot=JSON.parse(await readFile(root+'/source.json','utf8'));
+snapshot.faculty={archive:[{
+  title:'Зимняя сессия 2025/26',season:'winter',year:2025,exams:{},credits:{},
+  lists:{114:[{name:'Практикум на ЭВМ',control:['зачёт с оценкой']}]},
+  sources:[
+    {label:'Перечень ПМИ',url:'https://cs.msu.ru/pmi.pdf',groups:['114']},
+    {label:'Перечень ФИИТ',url:'https://cs.msu.ru/fiit.pdf',groups:['141']},
+  ],
+}]};
+const {browser,base}=await setup((name,res)=>{
+  if(name!=='source.json')return false;
+  res.end(JSON.stringify(snapshot));
+  return true;
+});
 try {
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
   const errors=[];
@@ -35,13 +49,22 @@ try {
   await expectPage('Зачёты');
   assert.equal(await bar.locator('canvas').count(),0);
   await bar.locator('[part=lens]').waitFor({state:'attached'});
-  const room=await panel.locator('.agenda-room').first().boundingBox();
-  await swipe(room.x+5,room.y+6,-190);
+  const subjects=()=>panel.locator('.session-subjects strong').allTextContents();
+  const credits=await subjects();
+  assert.equal(credits.length,new Set(credits).size);
+  assert(credits.includes('Алгебра и геометрия') && credits.includes('Практикум на ЭВМ'));
+  assert.equal(await page.locator('.session time,.session .agenda-day,.session .agenda-gap').count(),0);
+  const first=await panel.locator('.session-subjects li').first().boundingBox();
+  await swipe(first.x+first.width-16,first.y+first.height/2,-190);
   await expectPage('Экзамены');
+  const exams=await subjects();
+  assert(exams.includes('История России') && exams.includes('Алгебра и геометрия'));
+  assert(!exams.includes('Практикум на ЭВМ'));
   await swipe(310,320,-155,0,true);
   await expectPage('Экзамены');
   await swipe(310,320,-155);
   await expectPage('Комиссии');
+  assert((await subjects()).includes('Английский язык'));
   await swipe(310,320,-155);
   await expectPage('Комиссии');
   await swipe(60,300,160);
@@ -84,6 +107,15 @@ try {
   await page.waitForSelector('.session-pager[data-pinned]');
   await page.locator('.session-books').click();
   assert(await page.locator('#exam-questions-title').evaluate(el=>document.activeElement===el));
+  await page.locator('.session-compare button').first().click();
+  await page.getByText('К текущей сессии',{exact:false}).waitFor();
+  assert.equal(await page.locator('.session time').count(),0);
+  assert.equal(await page.locator('.session-subjects strong').innerText(),'Практикум на ЭВМ');
+  assert.equal(await page.locator('.session-subjects small').innerText(),'Зачёт с оценкой');
+  assert.equal(await page.locator('.session-sources a').getAttribute('href'),'https://cs.msu.ru/pmi.pdf');
+  await page.getByText('К текущей сессии',{exact:false}).click();
+  await expectPage('Зачёты');
+  assert.deepEqual(await subjects(),credits);
   assert.deepEqual(errors,[]);
-  console.log('PASS session page gestures, glass, keyboard, reduced motion and vertical scroll');
+  console.log('PASS session subjects, archive, gestures, glass, keyboard and reduced motion');
 } finally { await browser.close(); }

@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {coursePdf, DEFAULT_GROUP, groupSchedule, validSnapshot} from '@/lib/schedule-model.mjs';
+import {allCourses, COURSE_IDS, courseFor, coursePdf, DEFAULT_GROUP, groupLabel, validSnapshot} from '@/lib/schedule-model.mjs';
 import {readStorage, storageKeys, writeStorage} from '@/lib/storage.mjs';
 import type {HistoryEntry} from '@/components/changes';
 import type {Saved, Snapshot} from '@/lib/schedule-types';
@@ -13,38 +13,50 @@ const shortDays = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
 export const loadGroup = () => readStorage(storageKeys.group) || DEFAULT_GROUP;
 
 function initialState():Saved {
-  const fallback = ():Saved => ({snapshot:seed as Snapshot, syncedAt:''});
+  const fallback = ():Saved => ({snapshot:withCourses(seed as Snapshot), syncedAt:''});
   try {
     const old = JSON.parse(readStorage(storageKeys.snapshot)||'null');
     if (!validSnapshot(old?.snapshot)) return fallback();
     // Prefer the newer bundled version after an app update, while retaining newer offline data.
-    if (Date.parse(old.snapshot.attemptedAt) < Date.parse(seed.attemptedAt)) return fallback();
-    return {snapshot:withSecond(old.snapshot,(seed as Snapshot).second), syncedAt:typeof old.syncedAt==='string'?old.syncedAt:''};
+    if (Date.parse(old.snapshot.attemptedAt) < Date.parse(seed.attemptedAt)
+      || (old.snapshot.schedule.hash===seed.hash && (old.snapshot.schedule.parserVersion || 0)<seed.schedule.parserVersion)) return fallback();
+    return {snapshot:withCourses(old.snapshot,seed as Snapshot), syncedAt:typeof old.syncedAt==='string'?old.syncedAt:''};
   } catch { return fallback(); }
 }
-function describeUpdate(entry:HistoryEntry, group:string) {
+function describeUpdate(entry:HistoryEntry, group:string, label:string) {
   const list = entry.changes[group] || [];
-  if (!list.length) return entry.pdfChanged ? `ВМК обновил PDF (от ${entry.date}) — у группы ${group} ничего не поменялось.` : `На сайте ВМК новая дата расписания (${entry.date}), сам PDF не изменился.`;
+  if (!list.length) return entry.pdfChanged ? `ВМК обновил PDF (от ${entry.date}) — у группы ${label} ничего не поменялось.` : `На сайте ВМК новая дата расписания (${entry.date}), сам PDF не изменился.`;
   return `ВМК обновил расписание (от ${entry.date}): `+list.slice(0,3).map(c=>`${shortDays[c.day]} ${c.start} ${c.title||''} — ${(c.details||[]).join('; ')}`).join(' · ')+(list.length>3?` и ещё ${list.length-3}`:'');
 }
 function persist(value:Saved) {
-  if (!writeStorage(storageKeys.snapshot,JSON.stringify(value))) { throw Error('Не удалось сохранить расписание на устройстве. Освободи место и повтори обновление.'); }
+  // A full device must still be able to refresh the live page and install the app.
+  return writeStorage(storageKeys.snapshot,JSON.stringify(value));
 }
 
-
-function withSecond(snapshot:Snapshot, fallback?:Snapshot) {
-  const second = snapshot.second;
-  if (second && validSnapshot(second,2) && second.schedule.year===snapshot.schedule.year) return snapshot;
-  return {...snapshot, second:fallback?.schedule.year===snapshot.schedule.year ? fallback : undefined};
+function withCourses(snapshot:Snapshot, fallback?:Snapshot) {
+  const incoming=allCourses(snapshot), previous:Record<number,Snapshot>=fallback?allCourses(fallback):{};
+  const merged:Snapshot={...snapshot, second:undefined, courses:{}};
+  for(const id of COURSE_IDS.slice(1)){
+    const next=incoming[id], old=previous[id];
+    const valid=(s?:Snapshot):s is Snapshot=>!!s && s.schedule?.year===snapshot.schedule.year && validSnapshot(s,id);
+    const candidate=[next,old].filter(valid).sort((a,b)=>Date.parse(b.attemptedAt)-Date.parse(a.attemptedAt))[0];
+    if(!candidate)continue;
+    if(id===2)merged.second=candidate;
+    else merged.courses![id]=candidate;
+  }
+  return merged;
 }
 
 export function useScheduleSync(onVisibleTick:()=>void,group:string) {
   const [saved,setSaved] = useState(initialState);
   const current = useRef(saved);
-  const firstTable = saved.snapshot.schedule, second = saved.snapshot.second;
-  const course = second && Object.hasOwn(second.schedule.groups,group) ? 2 : 1;
-  const active = useMemo(()=>course===2 && second
-    ? {...second,faculty:{term:saved.snapshot.faculty?.term}} : saved.snapshot,[saved.snapshot,course,second]);
+  const courses:Record<number,Snapshot> = useMemo(()=>allCourses(saved.snapshot),[saved.snapshot]);
+  const course = courseFor(courses,group);
+  const active = useMemo(()=>{
+    if(course===1)return saved.snapshot;
+    const {term,session,archive}=saved.snapshot.faculty || {};
+    return {...courses[course],faculty:{term,session,archive}};
+  },[courses,course,saved.snapshot]);
   const hash = active.hash;
   const [busy,setBusy] = useState(false), [online,setOnline] = useState(navigator.onLine);
   const [message,setMessage] = useState(''), [syncError,setSyncError] = useState(''), [offlineReady,setOfflineReady] = useState(false);
@@ -77,7 +89,7 @@ export function useScheduleSync(onVisibleTick:()=>void,group:string) {
       if(cancelled)return;
       setPdfUrl(key);
       const cache=await caches.open(dataCache);
-      const keep=[pdfKey(firstTable.hash),second && pdfKey(second.hash)];
+      const keep=Object.values(courses).map(s=>pdfKey(s.hash));
       for(const request of await cache.keys()) if(!cancelled && !keep.includes(new URL(request.url).pathname)) await cache.delete(request);
     }).catch(error=>{
       if(!cancelled && online) setPdfError(error instanceof Error?error.message:'Не удалось сохранить PDF. Пары сохранены.');
@@ -96,16 +108,15 @@ export function useScheduleSync(onVisibleTick:()=>void,group:string) {
       if (!validSnapshot(snapshot)) throw Error('Не удалось проверить полученное расписание. Предыдущая версия оставлена.');
       const before = current.current;
       if (Date.parse(snapshot.attemptedAt)<Date.parse(before.snapshot.attemptedAt)) throw Error('Сервер вернул старую копию. Повтори обновление позже.');
-      const next:Saved = {snapshot:withSecond(snapshot,before.snapshot.second),syncedAt:new Date().toISOString()};
-      persist(next);
+      const next:Saved = {snapshot:withCourses(snapshot,before.snapshot),syncedAt:new Date().toISOString()};
+      if(!persist(next))setSyncError('Расписание обновлено, но не сохранено на устройстве. Освободи место в браузере.');
       current.current=next; setSaved(next);
       const chosen=loadGroup();
-      const useSecond=next.snapshot.second && Object.hasOwn(next.snapshot.second.schedule.groups,chosen);
-      const updated=useSecond?next.snapshot.second!:next.snapshot;
-      const old=useSecond?before.snapshot.second:before.snapshot;
+      const received=allCourses(next.snapshot), id=courseFor(received,chosen);
+      const updated:Snapshot=received[id], old:Snapshot|undefined=allCourses(before.snapshot)[id];
       const fresh=updated.history.find(h=>!old || Date.parse(h.detectedAt)>Date.parse(old.attemptedAt)
         && !old.history.some(prev=>prev.detectedAt===h.detectedAt));
-      if (fresh) setMessage(describeUpdate(fresh,String(groupSchedule(updated.schedule,chosen).group)));
+      if (fresh) setMessage(describeUpdate(fresh,chosen,groupLabel(updated.schedule,chosen)));
       else if (manual) setMessage('Изменений нет');
     } catch (error) { setSyncError(error instanceof Error?error.message:'Не удалось получить обновления. Сохранённая версия оставлена.'); }
     finally { checking.current=false; setBusy(false); }
@@ -148,5 +159,5 @@ export function useScheduleSync(onVisibleTick:()=>void,group:string) {
   // Initialization happens before the first update; refs always hold the last saved version.
   },[]);
 
-  return {saved:{...saved,snapshot:active},firstTable,secondTable:second?.schedule,course,busy,online,message,setMessage,syncError,offlineReady,pdfUrl:pdfUrl===pdfKey(hash)?pdfUrl:'',pdfError,refresh};
+  return {saved:{...saved,snapshot:active},courses,course,busy,online,message,setMessage,syncError,offlineReady,pdfUrl:pdfUrl===pdfKey(hash)?pdfUrl:'',pdfError,refresh};
 }

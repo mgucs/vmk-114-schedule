@@ -1,7 +1,6 @@
 import {startTransition} from 'react';
 import {springs} from 'glassy-liquid';
 import {GlassTabBar,GlassTab,GlassSegmented,GlassSegment,GlassSwitch} from 'glassy-liquid/react';
-import {BookOpenIcon} from '@phosphor-icons/react/dist/csr/BookOpen';
 import {CalendarDotsIcon} from '@phosphor-icons/react/dist/csr/CalendarDots';
 import {ClockIcon} from '@phosphor-icons/react/dist/csr/Clock';
 import {GraduationCapIcon} from '@phosphor-icons/react/dist/csr/GraduationCap';
@@ -18,7 +17,7 @@ type TabsProps<T> = {
   'aria-label':string; options:Choice<T>[]; value:T; onValueChange:(value:T)=>void;
   navigation?:boolean; size?:'sm'|'lg'; panelId?:string;
 };
-const icons = {schedule:ClockIcon,calendar:CalendarDotsIcon,session:GraduationCapIcon,info:BookOpenIcon};
+const icons = {schedule:ClockIcon,calendar:CalendarDotsIcon,session:GraduationCapIcon};
 
 // Keep a drag inside the selector when Chromium starts a horizontal pan
 // on a slotted label. Scope the non-passive listener to the control itself.

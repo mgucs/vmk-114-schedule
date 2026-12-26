@@ -1,4 +1,5 @@
-import {previousPdfPath} from '../lib/schedule-model.mjs';
+import {groupLabel,previousPdfPath} from '../lib/schedule-model.mjs';
+import type {Table} from '../lib/schedule-types';
 import {useState} from 'react';
 import {ArrowRight, ArrowUpRight, Minus, Plus, RefreshCw} from 'lucide-react';
 
@@ -68,8 +69,9 @@ export function ChangeCard({change, groups, mine}:{change:Change; groups?:string
 }
 
 // One VMK update: the chosen group by default; «Все группы» shows each distinct change once with the groups it concerns.
-export function UpdateEntry({entry, group, all, pdf, open}:{entry:HistoryEntry; group:string; all:string[]; pdf?:string; open:boolean}) {
-  const before = previousPdf(entry,Number(group[0]));
+export function UpdateEntry({entry, group, table, course, pdf, open}:{entry:HistoryEntry; group:string; table:Table; course:number; pdf?:string; open:boolean}) {
+  const before = previousPdf(entry,course);
+  const label = (name:string) => groupLabel(table,name);
   const changed = Object.keys(entry.changes).filter(name => entry.changes[name].length).sort();
   const [view, setView] = useState<string>(changed.includes(group) || !changed.length ? group : 'all');
   const sortKey = (c:Change) => c.day*10000 + Number(c.start.replace(':',''));
@@ -82,7 +84,7 @@ export function UpdateEntry({entry, group, all, pdf, open}:{entry:HistoryEntry; 
   const everyone = [...merged.values()].sort((a,b) => b.groups.length-a.groups.length || sortKey(a.change)-sortKey(b.change));
   const list = view==='all' ? [] : [...(entry.changes[view] || [])].sort((a,b) => sortKey(a)-sortKey(b));
   const count = (kind:string) => (view==='all' ? everyone.map(e => e.change) : list).filter(c => rowsOf(c).kind===kind).length;
-  const unchanged = all.filter(name => !changed.includes(name));
+  const unchanged = Object.keys(table.groups).filter(name => !changed.includes(name));
   return <section className={`update ${open ? 'open' : ''}`}>
     <header className="update-head">
       <div>
@@ -96,20 +98,20 @@ export function UpdateEntry({entry, group, all, pdf, open}:{entry:HistoryEntry; 
     </header>
     {!entry.pdfChanged ? <p className="personal-hint">На сайте ВМК сменилась только дата, сам PDF тот же — пары не менялись.</p> : !changed.length ? <p className="personal-hint">PDF обновлён, но ни у одной группы пары не поменялись.</p> : <>
       <div className="update-scope" role="group" aria-label="Чьи изменения показать">
-        <button aria-pressed={view===group} className="mine" onClick={()=>setView(group)}>Моя · {group}</button>
+        <button aria-pressed={view===group} className="mine" onClick={()=>setView(group)}>Моя · {label(group)}</button>
         <button aria-pressed={view==='all'} onClick={()=>setView('all')}>Все группы</button>
-        {changed.filter(name => name!==group).map(name => <button key={name} aria-pressed={view===name} onClick={()=>setView(name)}>{name}</button>)}
+        {changed.filter(name => name!==group).map(name => <button key={name} aria-pressed={view===name} onClick={()=>setView(name)}>{label(name)}</button>)}
       </div>
       {(view==='all' || list.length>0) && <p className="update-summary">
-        {view==='all' ? `Изменения у ${changed.length} ${plural(changed.length,['группы','групп','групп'])}: ` : `У группы ${view}: `}
+        {view==='all' ? `Изменения у ${changed.length} ${plural(changed.length,['группы','групп','групп'])}: ` : `У группы ${label(view)}: `}
         {[['added','новых','новая','новые'],['changed','изменилось','изменилась','изменились'],['removed','убрано','убрана','убраны']].map(([kind,many,one,few]) => { const n = count(kind); return n ? <span key={kind} className={`sum ${kind}`}>{n} {plural(n,[one,few,many])}</span> : null; })}
       </p>}
       <div className="change-list">
-        {view==='all' ? everyone.map(e => <ChangeCard key={e.groups.join()+e.change.id+(e.change.details||[]).join()} change={e.change} groups={e.groups} mine={e.groups.includes(group)}/>)
+        {view==='all' ? everyone.map(e => <ChangeCard key={e.groups.join()+e.change.id+(e.change.details||[]).join()} change={e.change} groups={e.groups.map(label)} mine={e.groups.includes(group)}/>)
           : list.length ? list.map(c => <ChangeCard key={c.id} change={c}/>)
-          : <p className="update-none">У группы {view} в этой версии ничего не поменялось.</p>}
+          : <p className="update-none">У группы {label(view)} в этой версии ничего не поменялось.</p>}
       </div>
-      {view==='all' && unchanged.length>0 && <p className="personal-hint">Без изменений: {groupRanges(unchanged)}</p>}
+      {view==='all' && unchanged.length>0 && <p className="personal-hint">Без изменений: {groupRanges(unchanged.map(label))}</p>}
     </>}
   </section>;
 }

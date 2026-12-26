@@ -1,3 +1,4 @@
+import {allCourses} from './lib/schedule-model.mjs';
 import {inlineStorageKeys} from './lib/storage.mjs';
 import {defineConfig, type Plugin} from 'vite';
 import react from '@vitejs/plugin-react';
@@ -16,7 +17,7 @@ function stableSeed():Plugin {
     transform(code, id) {
       if (!id.replace(/\\/g, '/').endsWith('/public/source.json')) return null;
       const snapshot = JSON.parse(code);
-      for (const course of [snapshot, snapshot.second]) if(course) {
+      for (const course of Object.values(allCourses(snapshot))) if(course) {
         const at = course.schedule?.savedAt || course.attemptedAt;
         course.attemptedAt = at; course.checkedAt = at;
       }
@@ -30,7 +31,7 @@ function stableSeed():Plugin {
 // Needs the history: the server's checkout has only the last commit, so it is fetched first. Empty without git.
 function appDate() {
   const git = (...args:string[]) => execFileSync('git', args, {encoding:'utf8'}).trim();
-  const data = ['source.json','latest.pdf','archive','people.json','csdrive.json','initial.json','scsd.json'].map(p => `:(exclude)public/${p}`);
+  const data = ['source.json','latest.pdf','archive','people.json','initial.json'].map(p => `:(exclude)public/${p}`);
   try {
     if (git('rev-parse','--is-shallow-repository')==='true') git('fetch','--quiet','--unshallow');
     return git('log','-1','--format=%cI','--','.',...data);
@@ -46,7 +47,7 @@ function liquidSelector():Plugin {
     name:'vmk-liquid-selector',
     enforce:'pre',
     transform(code,id){
-      if(!id.endsWith('/glassy-liquid/dist/components/selector.js'))return null;
+      if(!id.split('?')[0].endsWith('/glassy-liquid/dist/components/selector.js'))return null;
       const fixed=code
         // A second drag can begin while the lens is still settling (e.g. after
         // cancellation). Measure grip relative to the selected tab's center.

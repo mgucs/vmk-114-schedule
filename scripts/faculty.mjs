@@ -1,5 +1,6 @@
 // Everything else a first-year student looks up on cs.msu.ru: week parity, notices on the timetable page,
 // the course office, and the exam session. Each part is independent: if one fails, the previous value stays.
+import {collectAssessments} from './course-assessments.mjs';
 import {parseParity} from '../lib/term.mjs';
 import {parseExamList, parseGrid, textLines} from './session-parser.mjs';
 
@@ -105,7 +106,7 @@ export async function readSession(page, {download, pdfjs}) {
     lists, exams, credits};
 }
 
-export async function collectFaculty({previous = {}, download, pdfjs, now = () => new Date().toISOString()}) {
+export async function collectFaculty({previous = {}, groups, download, pdfjs, now = () => new Date().toISOString()}) {
   const out = {...previous, errors:{}};
   const attempt = async (name, work) => {
     try { out[name] = await work(); }
@@ -115,7 +116,13 @@ export async function collectFaculty({previous = {}, download, pdfjs, now = () =
   await attempt('notices', async () => readNotices(page));
   await attempt('term', async () => parseParity(await textLines(pdfjs, await download(parityUrl(page)))));
   await attempt('contacts', async () => readContacts((await download(CONTACTS_PAGE)).toString('utf8')));
-  await attempt('session', async () => readSession(readSessionPage((await download(EXAMS_PAGE)).toString('utf8')), {download, pdfjs}));
+  await attempt('session', async () => {
+    const html = (await download(EXAMS_PAGE)).toString('utf8');
+    const page = readSessionPage(html);
+    if (groups && page.season==='winter') return collectAssessments({page, groups, previous, download, pdfjs, now,
+      links:links(html).filter(l=>vmkPdf(l.url))});
+    return readSession(page, {download, pdfjs});
+  });
   // A replaced session goes to the archive, so the next one can be compared with it.
   if (previous.session && out.session && previous.session.title !== out.session.title)
     out.archive = [previous.session, ...(previous.archive || [])].filter((s, i, all) => all.findIndex(o => o.title === s.title) === i).slice(0, 3);

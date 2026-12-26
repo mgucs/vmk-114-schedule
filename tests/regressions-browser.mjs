@@ -35,7 +35,7 @@ try {
   await arrow('ArrowRight');assert.equal(await selected(),'2026-09-25','dialog owns keyboard input');
   await page.keyboard.press('Escape');await page.getByRole('dialog').waitFor({state:'hidden'});
   const nav=page.getByRole('navigation',{name:'Разделы'});
-  for(const name of ['Календарь','Сессия','Полезное']) {
+  for(const name of ['Календарь','Сессия']) {
     await nav.getByRole('button',{name,exact:true}).click();await page.clock.runFor(200);
     await page.waitForFunction(name=>[...document.querySelectorAll('.dock button')].some(b=>b.textContent===name&&b.getAttribute('aria-pressed')==='true'),name);
     await arrow('ArrowRight');

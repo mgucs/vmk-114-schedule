@@ -3,8 +3,9 @@ import {useMemo, useState} from 'react';
 import {ChevronLeft, ChevronRight} from 'lucide-react';
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from './ui/dialog';
 import {courseCounts, differs, termDates, usual, weekDates} from '../lib/term-stats.mjs';
+import {groupLabel} from '../lib/schedule-model.mjs';
+import type {Table} from '../lib/schedule-types';
 
-type Table = {year:number; groups:Record<string,{page:number; lessons:any[]}>};
 type Term = {start:string; end:string; odd:boolean}[] | null;
 type Row = {lecture:number; class:number; consultation:number; total:number; done:number};
 type Stream = {title:string; groups:string[]};
@@ -58,7 +59,7 @@ function Stats({table, term, group, today, clock, streams}:{table:Table; term:Te
     return <>
       {controls}
       <div className="stats-groups" role="group" aria-label="Группа">
-        {data.groups.map(g => <button key={g} aria-pressed={g===name} className={g===group ? 'mine' : ''} onClick={()=>setShown(g)}>{g}</button>)}
+        {data.groups.map(g => <button key={g} aria-pressed={g===name} className={g===group ? 'mine' : ''} onClick={()=>setShown(g)}>{groupLabel(table,g)}</button>)}
       </div>
       {rows.length ? <table className="stats-table">
         <thead><tr><th scope="col">Предмет</th><th scope="col" title="Лекции">Лек.</th><th scope="col" title="Семинары и практикумы">Сем.</th>
@@ -67,7 +68,7 @@ function Stats({table, term, group, today, clock, streams}:{table:Table; term:Te
           <th scope="row">{s}<i style={{width:`${r.total/max*100}%`}} aria-hidden="true"/></th>
           <td>{r.lecture || '—'}</td><td>{r.class || '—'}</td>{hasConsult && <td>{r.consultation || '—'}</td>}<td><b>{r.total}</b></td>{span==='term' && <td>{r.done}</td>}
         </tr>; })}</tbody>
-        <tfoot><tr><th scope="row">Итого · {name}</th><td>{sum('lecture')}</td><td>{sum('class')}</td>{hasConsult && <td>{sum('consultation')}</td>}<td><b>{sum('total')}</b></td>{span==='term' && <td>{sum('done')}</td>}</tr></tfoot>
+        <tfoot><tr><th scope="row">Итого · {groupLabel(table,name)}</th><td>{sum('lecture')}</td><td>{sum('class')}</td>{hasConsult && <td>{sum('consultation')}</td>}<td><b>{sum('total')}</b></td>{span==='term' && <td>{sum('done')}</td>}</tr></tfoot>
       </table> : <p className="personal-hint">В эти дни пар нет.</p>}
     </>;
   }
@@ -87,11 +88,11 @@ function Stats({table, term, group, today, clock, streams}:{table:Table; term:Te
     </div>
     <div className="stats-matrix-wrap">
       <table className="stats-matrix">
-        <thead><tr><th scope="col">Предмет</th>{groups.map(g => <th scope="col" key={g} className={g===group ? 'mine' : ''}>{g}</th>)}</tr></thead>
+        <thead><tr><th scope="col">Предмет</th>{groups.map(g => <th scope="col" key={g} className={g===group ? 'mine' : ''}>{groupLabel(table,g)}</th>)}</tr></thead>
         <tbody>{rows.map(s => { const u = usual(data.counts, groups, s); return <tr key={s}>
           <th scope="row">{s}</th>
           {groups.map(g => { const r = data.counts[g][s] || empty; return <td key={g} className={[g===group ? 'mine' : '', r.total!==u ? 'odd' : ''].join(' ')}
-            title={`${g}: лекций ${r.lecture}, семинаров ${r.class}${r.consultation ? `, консультаций ${r.consultation}` : ''}`}>{r.total || '—'}</td>; })}
+            title={`${groupLabel(table,g)}: лекций ${r.lecture}, семинаров ${r.class}${r.consultation ? `, консультаций ${r.consultation}` : ''}`}>{r.total || '—'}</td>; })}
         </tr>; })}</tbody>
         <tfoot><tr><th scope="row">Всего пар</th>{groups.map(g => <td key={g} className={[g===group ? 'mine' : '', totals[g]!==totalUsual ? 'odd' : ''].join(' ')}>{totals[g]}</td>)}</tr></tfoot>
       </table>

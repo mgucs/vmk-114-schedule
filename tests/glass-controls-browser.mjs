@@ -21,7 +21,7 @@ try {
   assert.equal(await page.evaluate(()=>localStorage.getItem('vmk114-style')),'glass');
   assert.equal(await page.evaluate(()=>localStorage.getItem('vmk114-shade')),'62');
   assert.equal(await page.locator('[data-liquid],.k-list-item').count(),0);
-  assert.equal(await dock.getByRole('tab').count(),4);
+  assert.equal(await dock.getByRole('tab').count(),3);
   // A tap must animate through the bar even if pointerup precedes the first frame.
   const bar=dock.locator('glass-tab-bar');
   await bar.evaluate(el=>{
@@ -38,9 +38,9 @@ try {
       requestAnimationFrame(check);
     },{once:true});
   });
-  await dock.getByRole('tab',{name:'Полезное'}).tap();
+  await dock.getByRole('tab',{name:'Сессия'}).tap();
   await dock.locator('glass-tab-bar[data-crossed]').waitFor({timeout:2000});
-  await page.getByRole('heading',{name:'Полезное',exact:true}).first().waitFor();
+  await page.getByRole('heading',{name:'Сессия',exact:true}).first().waitFor();
   await dock.getByRole('tab',{name:'Расписание'}).tap();
   await page.locator('.pager > .current article.lesson .lesson-time').first().waitFor();
   assert.equal(await page.locator('.shell canvas').count(),0);
@@ -84,7 +84,7 @@ try {
   // Release immediately. A quick flick must commit the target even when the spring is still catching up.
   await touch('touchEnd');
   await switcher.getByRole('tab',{name:'Экзамены',selected:true}).waitFor();
-  await page.locator('.session-pager [role=tabpanel]:not([inert]) > .agenda-days .agenda-head').filter({hasText:'Январь'}).first().waitFor();
+  await page.getByRole('tabpanel',{name:'Экзамены'}).getByText('Алгебра и геометрия',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Билеты',exact:true}).tap();
   await page.locator('.exam-question-subject summary').first().tap();
   await page.locator('.exam-question-subject details[open] ol').first().waitFor();
@@ -99,12 +99,12 @@ try {
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({state:'hidden'});
   await page.getByRole('tab',{name:'Экзамены',selected:true}).waitFor();
-  assert.equal(await dock.getByRole('button').count(),4);
+  assert.equal(await dock.getByRole('button').count(),3);
   assert.equal(await dock.locator('button[data-on]').innerText(),'Сессия');
   assert.equal(await page.locator('[data-glass-host] canvas').count(),0);
   assert.equal(await page.locator('glass-tab-bar,glass-segmented').count(),0);
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--glass-accent')),'');
   assert.equal(await page.locator('html[data-glass-controls]').count(),0);
   assert.deepEqual(errors,[]);
-  console.log('PASS migration to Стекло, four sections, months, accordion and return to plain tabs');
+  console.log('PASS migration to Стекло, three sections, months, accordion and return to plain tabs');
 }finally{await browser.close();}
