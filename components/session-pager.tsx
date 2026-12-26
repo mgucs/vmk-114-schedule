@@ -35,7 +35,7 @@ export function SessionPager({pages,initial=0}:{pages:SessionPage[];initial?:num
     const panel=frame?.querySelector<HTMLElement>('[role=tabpanel]:not([inert])');
     if(!frame || !panel)return;
     const parent=frame.parentElement!;
-    if(parent.getBoundingClientRect().top<0)parent.scrollIntoView({block:'start'});
+    if(!parent.closest('[data-dock-pane][inert]') && parent.getBoundingClientRect().top<0)parent.scrollIntoView({block:'start'});
     const size=()=>{frame.style.height=panel.offsetHeight+'px';};
     size();
     const observer=new ResizeObserver(size);

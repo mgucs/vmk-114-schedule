@@ -1,4 +1,4 @@
-import {createElement,startTransition,useOptimistic} from 'react';
+import {createElement} from 'react';
 import {springs} from 'glassy-liquid';
 import {GlassTab,GlassSegmented,GlassSegment,GlassSwitch} from 'glassy-liquid/react';
 import {CalendarDotsIcon} from '@phosphor-icons/react/dist/csr/CalendarDots';
@@ -36,21 +36,16 @@ function bindDock(el:HTMLElement|null){
 }
 
 export function GlassTabs<T extends string>({options,value,onValueChange,navigation,size,panelId,'aria-label':label}:TabsProps<T>) {
-  // A slow section may finish rendering after a newer tap. Keep the
-  // web component on the latest gesture throughout the transition.
-  const [picked,pick]=useOptimistic(value);
-  function openSection(key:string){
-    const item=options.find(o=>o.value===key);
-    if(item)startTransition(()=>{pick(item.value);onValueChange(item.value);});
-  }
   const select=(key:string)=>{
     const item=options.find(o=>o.value===key);
-    if(item && item.value!==value)onValueChange(item.value);
+    // A second dock gesture can return to this render's value while
+    // React still has the first one queued. The dock checks its live value.
+    if(item && (navigation || item.value!==value))onValueChange(item.value);
   };
   if(navigation)return <nav className="tabs dock glass-controls" aria-label={label}>
     {createElement('vmk-glass-dock',{
-      'aria-label':label,role:'tablist',value:picked,'defer-hydration':'',ref:bindDock,
-      onchoice:(event:CustomEvent<string>)=>openSection(event.detail)
+      'aria-label':label,role:'tablist',value,'defer-hydration':'',ref:bindDock,
+      onchoice:(event:CustomEvent<string>)=>select(event.detail)
     },options.map(item=>{
       const Icon=icons[item.value as keyof typeof icons];
       return <GlassTab key={item.value} role="tab" value={item.value} aria-label={item.label}>

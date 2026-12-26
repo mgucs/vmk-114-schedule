@@ -17,6 +17,15 @@
     background:none; box-shadow:none; overflow:visible; border:0;
     -webkit-backdrop-filter:none; backdrop-filter:none;
   }
+  /* Keep a real width for the offscreen snap scrollers and controls.
+     Their contents stay mounted, clipped and unreachable by touch or focus. */
+  & [data-dock-pane], & [data-dock-pane]>main { display:flex; flex-direction:column; flex:1; min-width:0; }
+  & [data-dock-pane][inert] { flex:none; height:0; padding:0; overflow:clip; content-visibility:hidden; }
+  @supports not (content-visibility:hidden) {
+    & [data-dock-pane][inert] { visibility:hidden; pointer-events:none; }
+  }
+  & [data-dock-pane][data-enter=right].pane { animation:pane-from-right .28s var(--glide) backwards; }
+  & [data-dock-pane][data-enter=left].pane { animation:pane-from-left .28s var(--glide) backwards; }
   & :is(vmk-glass-dock,glass-tab,glass-segmented,glass-segment,glass-slider,glass-switch) { touch-action:none; }
   /* GlassTabBar ROW_IN / PILL_OVER. The pill overlaps each tab by 4px. */
   & vmk-glass-dock { width:100%; font-size:11px; padding:4px 8px; }

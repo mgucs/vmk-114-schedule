@@ -14,7 +14,7 @@ import type {Session} from '@/components/session';
 import {isCurrent} from '@/lib/session-state';
 import {OpenTeacher, TeacherName, useTeacherCard} from '@/components/teacher';
 import {markOnboarded, needsOnboarding} from '@/components/onboarding';
-import {SectionTabs, sectionIndex, type Section} from '@/components/section-tabs';
+import {createNavigation, Sections, SectionTabs, type Section} from '@/components/section-tabs';
 
 import {UpdateEntry, pdfsAfter, changeLabels, type Change} from '@/components/changes';
 import {weekDates} from '@/lib/term-stats.mjs';
@@ -214,7 +214,9 @@ export default function Home() {
   const {saved,courses,course,busy,online,message,setMessage,syncError,offlineReady,pdfUrl,pdfError,refresh} = useScheduleSync(tick,group);
   // null = follow the current time (today, or the next teaching day once today's classes are over).
   const [pinned,setPinned] = useState<string|null>(null);
-  const [tab,setTab] = useState<Section|'map'>('schedule'), [mapFrom,setMapFrom] = useState<Section>('schedule'), [mapTarget,setMapTarget] = useState<{to:string; from:string|null; n:number}|null>(null);
+  const [navigation]=useState(createNavigation);
+  const setTab=navigation.show;
+  const [mapFrom,setMapFrom] = useState<Section>('schedule'), [mapTarget,setMapTarget] = useState<{to:string; from:string|null; n:number}|null>(null);
   const [view,setView] = useState('day');
   const [roomsOpen,setRoomsOpen] = useState(false);
   const [changesOpen,setChangesOpen] = useState(false);
@@ -224,11 +226,7 @@ export default function Home() {
   // The first visit opens the group window by itself (onboarding.tsx); until a group is picked it cannot be closed.
   const [onboarding,setOnboarding] = useState(needsOnboarding);
   const kit=useGlassControls();
-  // Compile the two small dock destinations before the first gesture.
-  // Their React trees still mount on demand. Leave other styles alone.
-  useEffect(()=>{
-    if(kit)void Promise.allSettled([import('@/components/session'),import('@/components/term-calendar')]);
-  },[kit]);
+  const tab=React.useSyncExternalStore<Section|'panels'|'map'>(navigation.subscribe,kit ? navigation.screen : navigation.current);
   const [pickerCourse,setPickerCourse] = useState(Number(group[0])===8 && course===7 ? 8 : course), [groupsOpen,setGroupsOpen] = useState(onboarding);
   const table = useMemo(()=>applyAnnouncedLessons(saved.snapshot.schedule),[saved.snapshot.schedule]);
   const faculty = useMemo(() => readFaculty(saved.snapshot), [saved.snapshot]);
@@ -351,13 +349,13 @@ export default function Home() {
   useEffect(()=>{
     const onKey=(event:KeyboardEvent)=>{
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      if (tab!=='schedule' || document.querySelector('[role="dialog"]')) return;
+      if (navigation.current()!=='schedule' || document.querySelector('[role="dialog"]')) return;
       if (event.target instanceof HTMLElement && (event.target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(event.target.tagName))) return;
       // preventDefault: with a day button focused, the arrow would also scroll the week strip by itself.
       if (event.key==='ArrowLeft') { event.preventDefault(); shift(-1); } else if (event.key==='ArrowRight') { event.preventDefault(); shift(1); }
     };
     window.addEventListener('keydown',onKey); return()=>window.removeEventListener('keydown',onKey);
-  },[tab, view, focus]);
+  },[navigation, view, focus]);
 
   useEffect(()=>{document.title = ongoing ? `ещё ${duration(ongoingLeft)} · ${cleanTitle(ongoing)}` : 'Расписание ВМК';},[ongoing?.id,ongoingLeft]);
   useEffect(()=>{
@@ -366,13 +364,6 @@ export default function Home() {
     if(Object.values(courses).some(s=>Object.hasOwn(s.schedule.groups,wanted)))setGroup(wanted);
     params.delete("g");window.history.replaceState(null,'',location.pathname+(params.size?'?'+params:'')+location.hash);
   },[]);
-  // The new section slides in from the side it lies on in the tab bar.
-  const [paneDir,setPaneDir] = useState('');
-  function switchTab(next:Section){
-    if(tab!=='map' && next!==tab)setPaneDir(sectionIndex(next)>sectionIndex(tab)?'right':'left');
-    // A quick return to the visible section must supersede a pending change.
-    setTab(next);
-  }
   const closePdf = React.useCallback(() => setPdfOpen(false), []);
   // The class before this one tells where the walk starts.
   function openRoom(room:string, date=today, start='') {
@@ -381,7 +372,8 @@ export default function Home() {
     const day=(lessonsOn(data,date) as Lesson[]).filter(l=>!start || l.start<start);
     const prev=[...day].reverse().map(l=>findRoom(roomFor(l,subgroups.selected)||'')).find(Boolean);
     setMapTarget({to:to.key, from:start && prev && prev.key!==to.key ? prev.key : null, n:Date.now()});
-    if (tab!=='map') setMapFrom(tab);
+    const from=navigation.current();
+    if (from!=='map')setMapFrom(from);
     setTab('map');
     scrollTo({top:0});
   }
@@ -471,35 +463,16 @@ export default function Home() {
     </section>;
   }
 
-  return <OpenRoom.Provider value={openRoom}><OpenTeacher.Provider value={teacherCard.open}><Wallpaper/><div className="shell" data-pane={paneDir}>
-    <MsuDecor/>
-    <header className="topbar">
-      <Action className="brand" onClick={()=>{setPickerCourse(Number(groupName[0]));setGroupsOpen(true);}} aria-label={`Группа ${label}, сменить`}><span className="brandmark" aria-hidden="true"><i style={{maskImage:`url(${asset('brand/vmk-mark.png')})`, WebkitMaskImage:`url(${asset('brand/vmk-mark.png')})`}}/></span><span><small className="glass-only">МГУ · ВМК<i className={`brand-status ${tone}`} aria-hidden="true"/></small><strong>{label}{course<=4?' группа':''} <ChevronDown size={14}/></strong></span></Action>
-      <div className="header-actions">
-        <a className="vmk-link" href="https://cs.msu.ru/studies/schedule" target="_blank" rel="noreferrer" aria-label="Расписание на сайте ВМК">ВМК<ArrowUpRight size={13}/></a>
-        <Action className="icon-button" aria-label="Свободные аудитории" title="Свободные аудитории" aria-haspopup="dialog" onClick={()=>setRoomsOpen(true)}><DoorOpen size={19}/></Action>
-        {search.button}
-        <ThemeButton/>
-        <Action className="icon-button more-button" aria-label="Ещё" aria-haspopup="dialog" onClick={()=>setMoreOpen(true)}><Ellipsis size={20}/></Action>
-      </div>
-    </header>
-
-    {ongoing && <div className="now-bar" role="status" aria-label={`Идёт пара, до конца ${duration(ongoingLeft)}`}>
-      <b>ещё {duration(ongoingLeft)}</b><span>{cleanTitle(ongoing)}{roomFor(ongoing,subgroups.selected) ? ` · ${roomFor(ongoing,subgroups.selected)}` : ''}</span><small>до {ongoing.end}</small>
-      <i style={{'--p':((minutes(clock)-minutes(ongoing.start))/(minutes(ongoing.end)-minutes(ongoing.start))).toFixed(3)} as CSSProperties}/>
-    </div>}
-
-    <SectionTabs value={tab==='map' ? mapFrom : tab} onChange={switchTab}/>
-
-    {tab==='map' ? <><Action className="map-back" onClick={()=>{setTab(mapFrom);scrollTo({top:0});}}><ChevronLeft size={18}/>{mapFrom==='calendar'?'Календарь':mapFrom==='session'?'Сессия':'Расписание'}</Action><Deferred fallback={<p className="personal-hint">Загружаем карту…</p>}><CampusMap target={mapTarget?.to ?? null} fromHint={mapTarget?.from ?? null} key={mapTarget?.n ?? 0}>
-      {nextLesson && <button onClick={()=>openRoom(roomFor(nextLesson,subgroups.selected),today,nextLesson.start)}>К паре {nextLesson.start}: {roomFor(nextLesson,subgroups.selected)}</button>}
-    </CampusMap></Deferred></> : tab==='calendar' ? <main className="session-main pane" key="calendar">
+  // A change of day should not also redraw the two other dock pages.
+  const calendarPage=useMemo(()=><>
       <Deferred fallback={<p role="status">Загружаем календарь…</p>}><TermCalendar term={faculty.term} sessions={[faculty.session, ...faculty.archive].filter((s):s is Session=>!!s)} group={groupName} today={today} academicYear={data.year}
-        classesOn={date=>lessonsOn(data,date).length} dataKey={saved.snapshot.attemptedAt+groupName} openDay={date=>{setView('day');go(date);setTab('schedule');scrollTo({top:0});}}/></Deferred>
+        classesOn={date=>lessonsOn(data,date).length} dataKey={saved.snapshot.attemptedAt+groupName} openDay={date=>{pickDay(date);setTab('schedule');scrollTo({top:0});}}/></Deferred>
       <Action className="changes-button stats-open" onClick={()=>setStatsOpen(true)}><CalendarRange size={17}/><span><b>Сколько пар</b><small>по предметам и в сравнении с другими группами</small></span><ChevronRight size={18}/></Action>
-    </main> : tab==='session' ? <main className="session-main pane" key="session">
+    </>,[faculty,groupName,today,data,saved.snapshot.attemptedAt,pickDay,setTab]);
+  const sessionPage=useMemo(()=><>
       <Deferred fallback={<p role="status">Загружаем сессию…</p>}><SessionView key={groupName} session={faculty.session} archive={faculty.archive} group={groupName} groupLabel={label} today={today} academicYear={data.year}/></Deferred>
-    </main> : <>
+    </>,[groupName,label,faculty,today,data.year]);
+  const schedulePage=(tab==='panels'||tab==='schedule') && <>
     <div className={`heading ${view}`}>
       <div className="heading-text">
         <p className="glass-only glass-date">{view==='day' ? `${dayNames[weekday(selected)]}, ${formatDate(selected,{day:'numeric',month:'long'})}` : 'Расписание на неделю'}</p>
@@ -567,7 +540,33 @@ export default function Home() {
         <AppVersion/>
       </div>
     </footer>
-    </>}
+    </>;
+
+  return <OpenRoom.Provider value={openRoom}><OpenTeacher.Provider value={teacherCard.open}><Wallpaper/><div className="shell" data-pane={tab==='panels'?undefined:navigation.direction()}>
+    <MsuDecor/>
+    <header className="topbar">
+      <Action className="brand" onClick={()=>{setPickerCourse(Number(groupName[0]));setGroupsOpen(true);}} aria-label={`Группа ${label}, сменить`}><span className="brandmark" aria-hidden="true"><i style={{maskImage:`url(${asset('brand/vmk-mark.png')})`, WebkitMaskImage:`url(${asset('brand/vmk-mark.png')})`}}/></span><span><small className="glass-only">МГУ · ВМК<i className={`brand-status ${tone}`} aria-hidden="true"/></small><strong>{label}{course<=4?' группа':''} <ChevronDown size={14}/></strong></span></Action>
+      <div className="header-actions">
+        <a className="vmk-link" href="https://cs.msu.ru/studies/schedule" target="_blank" rel="noreferrer" aria-label="Расписание на сайте ВМК">ВМК<ArrowUpRight size={13}/></a>
+        <Action className="icon-button" aria-label="Свободные аудитории" title="Свободные аудитории" aria-haspopup="dialog" onClick={()=>setRoomsOpen(true)}><DoorOpen size={19}/></Action>
+        {search.button}
+        <ThemeButton/>
+        <Action className="icon-button more-button" aria-label="Ещё" aria-haspopup="dialog" onClick={()=>setMoreOpen(true)}><Ellipsis size={20}/></Action>
+      </div>
+    </header>
+
+    {ongoing && <div className="now-bar" role="status" aria-label={`Идёт пара, до конца ${duration(ongoingLeft)}`}>
+      <b>ещё {duration(ongoingLeft)}</b><span>{cleanTitle(ongoing)}{roomFor(ongoing,subgroups.selected) ? ` · ${roomFor(ongoing,subgroups.selected)}` : ''}</span><small>до {ongoing.end}</small>
+      <i style={{'--p':((minutes(clock)-minutes(ongoing.start))/(minutes(ongoing.end)-minutes(ongoing.start))).toFixed(3)} as CSSProperties}/>
+    </div>}
+
+    {tab==='map' ? <>
+      <SectionTabs value={mapFrom} onChange={setTab}/>
+      <Action className="map-back" onClick={()=>{setTab(mapFrom);scrollTo({top:0});}}><ChevronLeft size={18}/>{mapFrom==='calendar'?'Календарь':mapFrom==='session'?'Сессия':'Расписание'}</Action><Deferred fallback={<p className="personal-hint">Загружаем карту…</p>}><CampusMap target={mapTarget?.to ?? null} fromHint={mapTarget?.from ?? null} key={mapTarget?.n ?? 0}>
+      {nextLesson && <button onClick={()=>openRoom(roomFor(nextLesson,subgroups.selected),today,nextLesson.start)}>К паре {nextLesson.start}: {roomFor(nextLesson,subgroups.selected)}</button>}
+    </CampusMap></Deferred></> : <Sections navigation={navigation} keepMounted={tab==='panels'} pages={{
+      schedule:schedulePage,calendar:calendarPage,session:sessionPage
+    }}/>}
 
     <AbsenceHistory open={absencesOpen} onOpenChange={setAbsencesOpen} days={missedDays}
       label={date=>formatDate(date,{weekday:'short',day:'numeric',month:'long',year:'numeric'})}

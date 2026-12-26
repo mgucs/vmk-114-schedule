@@ -44,6 +44,21 @@ try {
     assert(gaps.every(n=>Math.abs(n-4)<.1),'resting inset ('+edge+'): '+gaps);
   };
   await checkInset('left');
+  // The three views must be built before switching. Each native scroller,
+  // tab strip and its measured layout survives the tap and drag.
+  async function capturePages(){
+    const selectors=['.pager','.term-pager','.session-pager'];
+    await page.waitForFunction(sels=>sels.every(s=>document.querySelector('[data-dock-pane] '+s)),selectors);
+    return page.evaluateHandle(sels=>sels.map(s=>document.querySelector('[data-dock-pane] '+s)),selectors);
+  }
+  let built=await capturePages();
+  async function checkPanel(name){
+    await page.locator('[data-dock-pane="'+name+'"]:not([inert])').waitFor();
+    assert.deepEqual(await page.evaluate(nodes=>nodes.map(el=>el.isConnected),built),[true,true,true]);
+    assert.deepEqual(await page.locator('[data-dock-pane]:not([inert])').evaluateAll(nodes=>nodes.map(el=>el.dataset.dockPane)),[name]);
+    assert.equal(await page.getByRole('main').count(),1);
+  }
+  await checkPanel('schedule');
   await bar.evaluate(el=>{
     const lens=el.shadowRoot.querySelector('[part=lens]');
     const center=node=>{const r=node.getBoundingClientRect();return r.left+r.width/2;};
@@ -70,6 +85,7 @@ try {
   await bar.locator('glass-tab[value=session][data-current]').waitFor();
   assert.deepEqual(await bar.evaluate(el=>{el.observer.disconnect();return el.highlights;}),['calendar','session']);
   await checkInset('right');
+  await checkPanel('session');
   // Return before React has committed the first destination. A stale
   // transition must not win when its section finishes rendering.
   await bar.evaluate(el=>{
@@ -83,7 +99,9 @@ try {
   await page.getByRole('heading',{name:'Сессия',exact:true}).first().waitFor();
   await dock.getByRole('tab',{name:'Расписание'}).tap();
   await page.locator('.pager > .current article.lesson .lesson-time').first().waitFor();
+  await checkInset('left');
   await bar.locator('canvas').waitFor({state:'detached'});
+  await checkPanel('schedule');
   assert.equal(await page.locator('.shell canvas').count(),0);
   assert.equal(await page.locator('.week-strip .current .day-button strong').count(),7);
   assert.equal(await dock.locator('vmk-glass-dock [part=lens]').count(),1);
@@ -106,7 +124,9 @@ try {
   await page.locator('.pager>.current .week-day').first().waitFor();
   await view.getByRole('tab',{name:'День'}).tap();
   await page.locator('.pager>.current .lesson').first().waitFor();
+  await built.dispose();
   await page.reload();
+  built=await capturePages();
   const source=await dock.getByRole('tab',{name:'Расписание'}).boundingBox();
   const target=await dock.getByRole('tab',{name:'Календарь'}).boundingBox();
   await page.mouse.move(source.x+source.width/2,source.y+source.height/2);
@@ -132,6 +152,7 @@ try {
   }));
   await page.mouse.up();
   await page.locator('.term-pager .current .term-cal').waitFor();
+  await checkPanel('calendar');
   await bar.locator('canvas').waitFor({state:'detached'});
   assert(await bar.evaluate(el=>!el.shadowRoot.querySelector('slot').parentElement.style.opacity));
   assert(await page.locator('.term-pager .slide[inert] .term-cal').evaluateAll(cards=>
@@ -143,6 +164,7 @@ try {
   assert(await page.locator('.term-pager .current h2').evaluate(title=>title.scrollWidth<=title.clientWidth+1));
   await page.setViewportSize({width:390,height:844});
   await dock.getByRole('tab',{name:'Сессия'}).tap();
+  await checkPanel('session');
   const switcher=page.getByRole('tablist',{name:'Расписание сессии'});
   const src=await switcher.getByRole('tab',{name:'Зачёты'}).boundingBox();
   const dst=await switcher.getByRole('tab',{name:'Экзамены'}).boundingBox();
@@ -156,6 +178,13 @@ try {
   await touch('touchEnd');
   await switcher.getByRole('tab',{name:'Экзамены',selected:true}).waitFor();
   await page.getByRole('tabpanel',{name:'Экзамены'}).getByText('Алгебра и геометрия',{exact:true}).waitFor();
+  await dock.getByRole('tab',{name:'Календарь'}).tap();
+  await checkPanel('calendar');
+  assert.match(await page.locator('.term-pager .current h2').innerText(),/Январь/);
+  await dock.getByRole('tab',{name:'Сессия'}).tap();
+  await checkPanel('session');
+  await built.dispose();
+  await switcher.getByRole('tab',{name:'Экзамены',selected:true}).waitFor();
   await page.getByRole('button',{name:'Билеты',exact:true}).tap();
   await page.locator('.exam-question-subject summary').first().tap();
   await page.locator('.exam-question-subject details[open] ol').first().waitFor();
