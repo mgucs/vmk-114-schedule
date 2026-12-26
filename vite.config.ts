@@ -59,71 +59,11 @@ function liquidSelector():Plugin {
       patch('onSel ? this.x.value - x : 0','onSel ? g.x + g.width / 2 - x : 0');
       patch('moved ? this.indexAt(this.x.value)','moved ? this.indexAt(this.x.target)');
       patch('this.measure(true);','this.measure(this.geometry.length === 0);');
-      // Host value changes are already handled by attributeChanged. Rebuilding
-      // on every Phosphor path swap flashes the destination before the lens.
-      patch('new MutationObserver(() => this.collect())', `new MutationObserver(records => {
-        if (!this.dock || records.some(r => r.type === "childList"
-          ? r.target === this : r.target.parentElement === this)) this.collect();
-      })`);
-      // The dock uses the same spring and coordinates for the rim and the
-      // refracted strip. Bound the step after an expensive section mount.
-      patch('this.removeTask = addTask(this.task);', `
-        if (this.dock) {
-          this.liftOut = {x:8,y:8};
-          this.drawDock ??= this.dock.init(this.shadow);
-          this.lensGlass = {backdrop:false};
-        }
-        this.removeTask = addTask(this.task);`);
-      // Measure fractional tab edges once. The middle of each label, rim
-      // and shader should be the same point, including on odd-width phones.
-      patch('this.geometry = this.items.map((it) => ({ x: it.offsetLeft, width: it.offsetWidth }));', `
-        if(this.dock){
-          const rect=this.getBoundingClientRect();
-          this.geometry=this.items.map(it=>{
-            const r=it.getBoundingClientRect();
-            // Bilal's PILL_OVER extends the tab by four px on both ends.
-            return {x:r.left-rect.left-4,width:r.width+8};
-          });
-        }else this.geometry=this.items.map(it=>({x:it.offsetLeft,width:it.offsetWidth}));`);
-      patch('this.x.step(dt);', `
-        if (this.dock && !this.drag?.moved) {
-          const remaining = Math.abs(this.x.target - this.x.value);
-          dt = Math.min(dt, remaining > 70 ? .020 : remaining > 35 ? .028 : .05);
-        }
-        this.x.step(dt);`);
-      patch('Math.min(0.3, Math.abs(this.x.velocity)', 'Math.min(this.dock ? .11 : .3, Math.abs(this.x.velocity)');
-      patch('this.lift.to(1, springs.press);','this.lift.to(1, this.dock?.rise ?? springs.press);');
-      patch('this.lift.to(0, springs.release);','this.lift.to(0, this.dock?.fade ?? springs.release);');
-      // The kit scales a tall glass surface down non-uniformly to make
-      // its resting pill. That turns both circular ends into ellipses.
-      // Give the pill its own native size, leaving the raised lens free.
-      patch('this.lensSurface ?? (this.lensSurface =', `
-        if(this.dock)this.drawDock.fit(maxW,itemH);
-        this.lensSurface ?? (this.lensSurface =`);
-      patch('this.restEl.style.transform = transform;', `
-        if(this.dock)this.drawDock.place(this.x.value,cy,lw*sx,lh*sy,lift);
-        else this.restEl.style.transform = transform;`);
-      // Without a lens backdrop we can fade the single composited rim
-      // instead of invalidating CSS custom properties on all five layers.
-      patch('this.lensSurface?.setOpacity(clamp(lift * 1.5, 0, 1));', `
-        if(this.dock) this.lensEl.style.opacity = Math.min(1,lift * 1.5).toFixed(3);
-        else this.lensSurface?.setOpacity(clamp(lift * 1.5, 0, 1));`);
-      patch('this.magnify(lift);',`
-        if (!this.drawDock?.draw(this.x.value, cy, lw, lh, sx, sy, lift)) this.magnify(lift);
-        else if (this.magnified.size) this.magnify(0);`);
-      patch('lift > 0.05 ?', 'this.dock || lift > 0.05 ?');
-      patch(', springs.snap);', ', this.dock?.snap ?? springs.snap);');
-      patch('this.x.to(x, springs.track);','this.x.to(x, this.dock?.track ?? springs.track);');
-      // Reuse the fixed bar's pointerdown geometry throughout the gesture.
-      patch('const r = this.getBoundingClientRect();', `
-        if (this.dock && this.drag) return (clientX-this.left)*this.ratio;
-        const r = this.getBoundingClientRect();
-        if (this.dock) { this.left = r.left; this.ratio = this.offsetWidth/(r.width || 1); }`);
-      patch('return !!this.drag ||', 'return (!this.dock && !!this.drag) ||');
-      // An earlier tap must never lower a lens that is being pressed again.
-      patch('const x = this.localX(e.clientX);','if (this.dock) clearTimeout(this.releaseTimer); const x = this.localX(e.clientX);');
+      // Only the segmented controls use this selector. The bottom dock
+      // uses the public GlassElement API and GlassTabBar's own motion.
+      patch('const x = this.localX(e.clientX);','clearTimeout(this.releaseTimer); const x = this.localX(e.clientX);');
       patch('this.select(i, true);\n      setTimeout(', 'this.select(i, true);\n      this.releaseTimer = setTimeout(');
-      patch('this.removeTask?.();', 'clearTimeout(this.releaseTimer); this.drawDock?.destroy(); this.drawDock = null; this.removeTask?.();');
+      patch('this.removeTask?.();', 'clearTimeout(this.releaseTimer); this.removeTask?.();');
       return {code:fixed,map:null};
     },
   };

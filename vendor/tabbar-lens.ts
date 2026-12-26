@@ -13,7 +13,7 @@ const FRAGMENT = `#version 300 es
 precision highp float;
 uniform sampler2D uFront;
 uniform vec2 uSize, uCenter, uHalf, uScale;
-uniform float uLift;
+uniform float uLift, uRise;
 uniform vec2 uTabs;
 out vec4 o;
 
@@ -44,7 +44,7 @@ vec4 tabSeen(vec2 p, vec2 h) {
   float size = 2.0 * min(h.x, h.y);
   float material = 0.2 * size * uLift * tabProfile(within, 0.16 * size);
   float content = 17.5 * uLift * tabProfile(within + material, 11.2);
-  vec2 label = (p - f.xy * (material + content)) / (1.0 + .16 * uLift);
+  vec2 label = (p - f.xy * (material + content)) / (1.0 + .16 * uRise);
   return ink(uCenter + label*uScale);
 }
 // GlassTabBar's seven spectral samples along the inner edge. The original
@@ -123,7 +123,7 @@ export function tabProgram(canvas:HTMLCanvasElement){
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
   const uniform=(name:string)=>gl.getUniformLocation(program,name);
-  const center=uniform('uCenter'),half=uniform('uHalf'),scale=uniform('uScale'),lift=uniform('uLift');
+  const center=uniform('uCenter'),half=uniform('uHalf'),scale=uniform('uScale'),lift=uniform('uLift'),rise=uniform('uRise');
   return {
     upload(labels:HTMLCanvasElement,width:number,height:number,centers:number[]){
       canvas.width=labels.width;
@@ -134,12 +134,13 @@ export function tabProgram(canvas:HTMLCanvasElement){
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,labels);
       return gl.getError()===gl.NO_ERROR;
     },
-    render(x:number,y:number,w:number,h:number,sx:number,sy:number,amount:number){
+    render(x:number,y:number,w:number,h:number,sx:number,sy:number,amount:number,size:number){
       if(gl.isContextLost())return false;
       gl.uniform2f(center,x,y);
       gl.uniform2f(half,w/2,h/2);
       gl.uniform2f(scale,sx,sy);
       gl.uniform1f(lift,Math.min(1,amount));
+      gl.uniform1f(rise,size);
       gl.drawArrays(gl.TRIANGLES,0,3);
       return true;
     },

@@ -17,12 +17,12 @@
     background:none; box-shadow:none; overflow:visible; border:0;
     -webkit-backdrop-filter:none; backdrop-filter:none;
   }
-  & :is(glass-tab-bar,glass-tab,glass-segmented,glass-segment,glass-slider,glass-switch) { touch-action:none; }
+  & :is(vmk-glass-dock,glass-tab,glass-segmented,glass-segment,glass-slider,glass-switch) { touch-action:none; }
   /* GlassTabBar ROW_IN / PILL_OVER. The pill overlaps each tab by 4px. */
-  & glass-tab-bar { width:100%; font-size:11px; padding:4px 8px; }
+  & vmk-glass-dock { width:100%; font-size:11px; padding:4px 8px; }
   & glass-tab { transition:none; }
   & .shell>.tabs.dock { isolation:isolate; contain:layout style; }
-  &:not([data-glass=full]) glass-tab-bar { --dock-blur:none; }
+  &:not([data-glass=full]) vmk-glass-dock { --dock-blur:none; }
   /* Both weights stay mounted. The moving lens selects the glyph, so a
      section render can't swap SVG paths ahead of it. */
   & .dock-glyph { display:grid; width:24px; height:24px; }
@@ -30,10 +30,10 @@
   & glass-tab:not([data-current]) .dock-glyph svg+svg,
   & glass-tab[data-current] .dock-glyph svg:first-child { opacity:0; }
   /* WebKit's CSS renderer can leave text legible behind its regular material. */
-  & .shell>.tabs.dock:has(glass-tab-bar[data-glass-engine=css]) {
+  & .shell>.tabs.dock:has(vmk-glass-dock[data-glass-engine=css]) {
     background:color-mix(in srgb,var(--background) 65%,transparent);
   }
-  & glass-tab-bar, & glass-segmented { contain:layout; }
+  & vmk-glass-dock, & glass-segmented { contain:layout; }
   & glass-segmented { padding:2px; width:100%; min-width:0; font-size:13px; }
   & glass-segment { padding-inline:5px; }
   & .settings-sheet > glass-segmented { width:calc(100% - 36px); }
@@ -65,6 +65,6 @@
     & .dayhead:has(glass-segmented) h1 { font-size:21px; }
     & glass-segmented { font-size:12px; }
     & glass-segmented[data-size=sm] { width:121px; }
-    & glass-tab-bar { font-size:10px; }
+    & vmk-glass-dock { font-size:10px; }
   }
 }

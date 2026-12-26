@@ -16,21 +16,21 @@ try {
   });
   await page.goto(base+'?g=114');
   const dock=page.getByRole('navigation',{name:'Разделы'});
-  await dock.locator('glass-tab-bar [part=lens]').waitFor({state:'attached'});
+  await dock.locator('vmk-glass-dock [part=lens]').waitFor({state:'attached'});
   assert.equal(await page.locator('html').getAttribute('data-style'),'glass');
   assert.equal(await page.evaluate(()=>localStorage.getItem('vmk114-style')),'glass');
   assert.equal(await page.evaluate(()=>localStorage.getItem('vmk114-shade')),'62');
   assert.equal(await page.locator('[data-liquid],.k-list-item').count(),0);
   assert.equal(await dock.getByRole('tab').count(),3);
   // A tap must animate through the bar even if pointerup precedes the first frame.
-  const bar=dock.locator('glass-tab-bar');
+  const bar=dock.locator('vmk-glass-dock');
   // At rest the ends of the pill and the track are concentric circles.
   // Non-uniform scale on a taller lens can pass bounding-box checks while
   // leaving a wide gap halfway round each corner.
   const checkInset=async edge=>{
     await page.waitForFunction(()=>{
-      const el=document.querySelector('.dock glass-tab-bar');
-      return el.x.settled && el.lift.settled && !el.lift.value && el.stretch<.003;
+      const el=document.querySelector('.dock vmk-glass-dock');
+      return !el.hasAttribute('data-moving');
     });
     const gaps=await bar.evaluate((el,edge)=>{
       const pill=el.shadowRoot.querySelector('[part=indicator]');
@@ -65,7 +65,7 @@ try {
     },{once:true});
   });
   await dock.getByRole('tab',{name:'Сессия'}).tap();
-  await dock.locator('glass-tab-bar[data-crossed]').waitFor({timeout:2000});
+  await dock.locator('vmk-glass-dock[data-crossed]').waitFor({timeout:2000});
   await page.getByRole('heading',{name:'Сессия',exact:true}).first().waitFor();
   await bar.locator('glass-tab[value=session][data-current]').waitFor();
   assert.deepEqual(await bar.evaluate(el=>{el.observer.disconnect();return el.highlights;}),['calendar','session']);
@@ -76,7 +76,7 @@ try {
     for(const key of ['Home','End'])el.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
   });
   await page.waitForFunction(()=>{
-    const bar=document.querySelector('.dock glass-tab-bar');
+    const bar=document.querySelector('.dock vmk-glass-dock');
     return !bar.shadowRoot.querySelector('canvas') &&
       bar.querySelector('[data-current]')?.getAttribute('value')==='session';
   });
@@ -86,7 +86,7 @@ try {
   await bar.locator('canvas').waitFor({state:'detached'});
   assert.equal(await page.locator('.shell canvas').count(),0);
   assert.equal(await page.locator('.week-strip .current .day-button strong').count(),7);
-  assert.equal(await dock.locator('glass-tab-bar [part=lens]').count(),1);
+  assert.equal(await dock.locator('vmk-glass-dock [part=lens]').count(),1);
   // Reproduce Safari stopping partway between two dates, with an
   // intentionally fractional slide width and no help from native snap.
   const interrupted=await page.addStyleTag({content:'.shell{width:calc(100% - .375px)} .pager{scroll-snap-type:none}'});
@@ -113,13 +113,13 @@ try {
   await page.mouse.down();
   // The lifted lens intentionally extends beyond the track.
   await page.waitForFunction(()=>{
-    const el=document.querySelector('.dock glass-tab-bar');
+    const el=document.querySelector('.dock vmk-glass-dock');
     const a=el.getBoundingClientRect(),b=el.shadowRoot.querySelector('[part=lens]').getBoundingClientRect();
     return b.top<a.top-3 && b.bottom>a.bottom+3 && b.left<a.left-3;
   });
   await page.mouse.move(target.x+target.width/2,target.y+target.height/2,{steps:10});
   await page.waitForFunction(({height,x})=>{
-    const lens=document.querySelector('.dock glass-tab-bar')?.shadowRoot?.querySelector('[part=lens]')?.getBoundingClientRect();
+    const lens=document.querySelector('.dock vmk-glass-dock')?.shadowRoot?.querySelector('[part=lens]')?.getBoundingClientRect();
     return lens && lens.height>height && Math.abs(lens.x+lens.width/2-x)<12;
   },{height:source.height,x:target.x+target.width/2});
   // Only the bar gets a temporary high-resolution WebGL foreground.
@@ -173,7 +173,7 @@ try {
   assert.equal(await dock.getByRole('button').count(),3);
   assert.equal(await dock.locator('button[data-on]').innerText(),'Сессия');
   assert.equal(await page.locator('[data-glass-host] canvas').count(),0);
-  assert.equal(await page.locator('glass-tab-bar,glass-segmented').count(),0);
+  assert.equal(await page.locator('vmk-glass-dock,glass-segmented').count(),0);
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--glass-accent')),'');
   assert.equal(await page.locator('html[data-glass-controls]').count(),0);
   assert.deepEqual(errors,[]);

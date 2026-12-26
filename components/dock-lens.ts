@@ -8,7 +8,10 @@ function raster(bar:HTMLElement,renderer:NonNullable<ReturnType<typeof tabProgra
   const rect=bar.getBoundingClientRect();
   const width=bar.offsetWidth,height=bar.offsetHeight;
   const tabs=Array.from(bar.querySelectorAll('glass-tab'));
-  if(!width || !height || tabs.length!==3)return;
+  if(!rect.width || !rect.height || !width || !height || tabs.length!==3)return;
+  // A font can finish loading while the whole bar is flexing. Keep the
+  // atlas in untransformed CSS pixels, even if the screen rect is scaled.
+  const ux=width/rect.width,uy=height/rect.height;
   // Match GlassTabBar's 2x cap. A 3x screen otherwise shades 2.25 times
   // as many pixels on every pointer movement for this small moving layer.
   const dpr=2;
@@ -27,7 +30,7 @@ function raster(bar:HTMLElement,renderer:NonNullable<ReturnType<typeof tabProgra
     range.selectNodeContents(label);
     const icon=icons[0].getBoundingClientRect(),box=range.getBoundingClientRect();
     const cx=icon.left+icon.width/2-rect.left;
-    centers.push(cx);
+    centers.push(cx*ux);
     const font=getComputedStyle(label);
     for(const [row,svg] of icons.entries()){
       const path=svg.querySelector('path')?.getAttribute('d');
@@ -41,10 +44,10 @@ function raster(bar:HTMLElement,renderer:NonNullable<ReturnType<typeof tabProgra
       const text=label.textContent??'';
       const mt=ctx.measureText(text);
       const ascent=mt.fontBoundingBoxAscent,descent=mt.fontBoundingBoxDescent;
-      const base=Number.isFinite(ascent+descent)?(box.height+ascent-descent)/2:box.height*.8;
-      ctx.fillText(text,box.left-rect.left,box.top-rect.top+base);
-      ctx.translate(icon.left-rect.left,icon.top-rect.top);
-      ctx.scale(icon.width/svg.viewBox.baseVal.width,icon.height/svg.viewBox.baseVal.height);
+      const base=Number.isFinite(ascent+descent)?(box.height*uy+ascent-descent)/2:box.height*uy*.8;
+      ctx.fillText(text,(box.left-rect.left)*ux,(box.top-rect.top)*uy+base);
+      ctx.translate((icon.left-rect.left)*ux,(icon.top-rect.top)*uy);
+      ctx.scale(icon.width*ux/svg.viewBox.baseVal.width,icon.height*uy/svg.viewBox.baseVal.height);
       ctx.fill(new Path2D(path));
     }
   }
@@ -83,14 +86,14 @@ export function dockLens(shadow:ShadowRoot){
       renderer??=tabProgram(canvas);
       ready=!!renderer && !!raster(bar,renderer);
       // Compile the actual draw path before the first press.
-      if(ready)renderer!.render(0,0,1,1,1,1,0);
+      if(ready)renderer!.render(0,0,1,1,1,1,0,0);
     }catch{
       // The kit's native magnification remains available without WebGL.
       renderer?.destroy();
       renderer=undefined;
     }
   }
-  document.fonts.addEventListener('loadingdone',refresh);
+  if(document.fonts.status==='loading')document.fonts.addEventListener('loadingdone',refresh,{once:true});
   const resize=new ResizeObserver(refresh);
   resize.observe(bar);
   const theme=new MutationObserver(refresh);
@@ -114,14 +117,14 @@ export function dockLens(shadow:ShadowRoot){
       pill.style.borderRadius=h/2+'px';
     },
     place(x:number,y:number,w:number,h:number,lift:number){
-      if(lift*1.8>=1 || !pillWidth || !pillHeight)return;
+      if(lift>=1 || !pillWidth || !pillHeight)return;
       const move='translate3d('+(x-pillWidth/2)+'px,'+(y-pillHeight/2)+'px,0)';
-      pill.style.transform=lift>0 ? move+' scale('+w/pillWidth+','+h/pillHeight+')' : move;
+      pill.style.transform=w===pillWidth && h===pillHeight ? move : move+' scale('+w/pillWidth+','+h/pillHeight+')';
     },
-    draw(x:number,y:number,w:number,h:number,sx:number,sy:number,lift:number){
+    draw(x:number,y:number,w:number,h:number,sx:number,sy:number,lift:number,size:number){
       if(!renderer || !ready)return false;
       if(lift<.015){rest();return true;}
-      if(!renderer.render(x,y,w,h,sx,sy,lift)){rest();return false;}
+      if(!renderer.render(x,y,w,h,sx,sy,lift,size)){rest();return false;}
       if(!canvas.parentNode){shadow.append(canvas);strip.style.opacity='0';}
       return true;
     },

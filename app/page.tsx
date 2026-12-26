@@ -224,6 +224,11 @@ export default function Home() {
   // The first visit opens the group window by itself (onboarding.tsx); until a group is picked it cannot be closed.
   const [onboarding,setOnboarding] = useState(needsOnboarding);
   const kit=useGlassControls();
+  // Compile the two small dock destinations before the first gesture.
+  // Their React trees still mount on demand. Leave other styles alone.
+  useEffect(()=>{
+    if(kit)void Promise.allSettled([import('@/components/session'),import('@/components/term-calendar')]);
+  },[kit]);
   const [pickerCourse,setPickerCourse] = useState(Number(group[0])===8 && course===7 ? 8 : course), [groupsOpen,setGroupsOpen] = useState(onboarding);
   const table = useMemo(()=>applyAnnouncedLessons(saved.snapshot.schedule),[saved.snapshot.schedule]);
   const faculty = useMemo(() => readFaculty(saved.snapshot), [saved.snapshot]);

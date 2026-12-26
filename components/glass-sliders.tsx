@@ -1,10 +1,10 @@
-import {startTransition,useOptimistic} from 'react';
+import {createElement,startTransition,useOptimistic} from 'react';
 import {springs} from 'glassy-liquid';
-import {GlassTabBar,GlassTab,GlassSegmented,GlassSegment,GlassSwitch} from 'glassy-liquid/react';
+import {GlassTab,GlassSegmented,GlassSegment,GlassSwitch} from 'glassy-liquid/react';
 import {CalendarDotsIcon} from '@phosphor-icons/react/dist/csr/CalendarDots';
 import {ClockIcon} from '@phosphor-icons/react/dist/csr/Clock';
 import {GraduationCapIcon} from '@phosphor-icons/react/dist/csr/GraduationCap';
-import {dockLens} from './dock-lens';
+import './glass-dock';
 import './glass-sliders.css';
 export {GlassSlider} from 'glassy-liquid/react';
 
@@ -29,15 +29,10 @@ function bindSelector(el:HTMLElement|null){
   el?.addEventListener('touchstart',hold,{passive:false});
 }
 
-// Set before the custom element upgrades (the kit registers it asynchronously).
+// Release once the kit has applied the slotted tabs' values.
 function bindDock(el:HTMLElement|null){
   bindSelector(el);
-  if(el)Object.assign(el,{dock:{
-    // GlassTabBar's settle and rise springs. A shorter tracking response
-    // limits finger lag on 60 Hz devices.
-    init:dockLens,track:{duration:.068,bounce:0},snap:{duration:.4,bounce:.15},
-    rise:{duration:.25,bounce:0},fade:{duration:.4,bounce:0}
-  }});
+  el?.removeAttribute('defer-hydration');
 }
 
 export function GlassTabs<T extends string>({options,value,onValueChange,navigation,size,panelId,'aria-label':label}:TabsProps<T>) {
@@ -52,20 +47,17 @@ export function GlassTabs<T extends string>({options,value,onValueChange,navigat
     const item=options.find(o=>o.value===key);
     if(item && item.value!==value)onValueChange(item.value);
   };
-  // Bind attributes before the custom elements measure (the React adapter
-  // releases defer-hydration in its layout effect). Use VMK's CSS dock shadow
-  // so startup never rasterizes the kit's large nine-slice shadow.
   if(navigation)return <nav className="tabs dock glass-controls" aria-label={label}>
-    <GlassTabBar defer-hydration="" shadow="var(--g-drop)" engine="css" ref={bindDock} aria-label={label} material="regular" value={picked}
-      onValueChange={openSection}>
-      {options.map(item=>{
-        const Icon=icons[item.value as keyof typeof icons];
-        return <GlassTab key={item.value} value={item.value} aria-label={item.label}
-          onClick={e=>{if(e.detail===0)openSection(item.value);}}>
-          <span className="dock-glyph" aria-hidden="true"><Icon/><Icon weight="fill"/></span><span className="dock-label">{item.label}</span>
-        </GlassTab>;
-      })}
-    </GlassTabBar>
+    {createElement('vmk-glass-dock',{
+      'aria-label':label,role:'tablist',value:picked,'defer-hydration':'',ref:bindDock,
+      onchoice:(event:CustomEvent<string>)=>openSection(event.detail)
+    },options.map(item=>{
+      const Icon=icons[item.value as keyof typeof icons];
+      return <GlassTab key={item.value} role="tab" value={item.value} aria-label={item.label}>
+        <span className="dock-glyph" aria-hidden="true"><Icon/><Icon weight="fill"/></span>
+        <span className="dock-label">{item.label}</span>
+      </GlassTab>;
+    }))}
   </nav>;
   const control=<GlassSegmented defer-hydration="" ref={bindSelector} aria-label={label} data-size={size} value={value} onValueChange={select}>
     {options.map((item,i)=><GlassSegment key={item.value} value={item.value} onClick={e=>{if(e.detail===0)select(item.value);}}
