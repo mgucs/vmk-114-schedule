@@ -10,8 +10,9 @@ try {
   // 114 has a confirmed credit in room 612 from 10:00 until 12:00 Moscow time.
   await page.clock.setFixedTime(new Date('2026-12-21T07:15:00Z'));
   await page.goto(base+'?g=114');
-  const rooms=page.getByRole('button',{name:'Свободные аудитории'});
-  await rooms.tap();
+  assert.equal(await page.locator('.topbar').getByRole('button',{name:'Свободные аудитории'}).count(),0);
+  await page.getByRole('button',{name:'Ещё',exact:true}).tap();
+  await page.getByRole('dialog',{name:'Ещё'}).getByRole('button',{name:'Свободные аудитории'}).tap();
   const dialog=page.getByRole('dialog',{name:'Свободные аудитории'});
   const start=dialog.getByLabel('Начало'),end=dialog.getByLabel('Окончание');
   const room=dialog.getByRole('button',{name:/Аудитория 612,/});

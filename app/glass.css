@@ -678,3 +678,120 @@ html[data-style=glass] { background:var(--background); }
 /* Фото — свой слой видеокарты: перерисовка страницы (новый день, новый месяц) не трогает снимок. */
 [data-style=glass] .wallpaper { will-change:transform; }
 [data-style=glass] .wallpaper[data-baked] > div { visibility:hidden; }
+
+[data-style=glass] .day .empty p { text-wrap:balance; }
+[data-style=glass][data-theme=winter-evening] .settings-sheet { max-height:calc(100dvh - 26px - env(safe-area-inset-bottom)); overflow-y:auto; }
+[data-style=glass][data-theme=winter-evening] .settings-sheet > * { flex-shrink:0; }
+/* Nord's Snow Storm, Frost and Aurora colours. See brand/winter-credits.txt. */
+[data-theme=winter-evening] {
+  --background:#0b172b; --foreground:#f2f6fc; --card:#192d46; --muted:#233b56;
+  --muted-foreground:#bfd1e5; --border:#364c67; --lecture:#88c0d0; --lecture-ink:#0b1c2a;
+  --lecture-soft:#1f4056; --now:#ebcb8b; --now-ink:#26180d; --now-soft:#483823;
+  --sport:#163a3d; --consult:#313352; --ok:#a3be8c; --warn-bg:#3e3429;
+  --warn-fg:#f6d69d; --danger:#ffa3a8; --shadow:0 1px 0 #ffffff0f,0 12px 30px -14px #061021bb;
+}
+:root[data-style=glass][data-theme=winter-evening] {
+  --g-accent:#ffdaa0; --accent-ink:#ace1f0; --mark-bg:#ebcb8b; --mark-fg:#16263b;
+  --wp-photo:.87; --wp-wash:#0b172b72; --ring:#88c0d0;
+  --c-fill:rgb(10 27 48 / .79); --c-past:rgb(11 28 50 / .73);
+  --g-thick:#132a43ed; --g-fill:#122942d9;
+  & .glass-campus { background-image:var(--winter-night); background-position:50% 46%; filter:saturate(.88); }
+  & .glass-horizon { opacity:.62; }
+  & .glass-atmosphere { opacity:calc(.58 + var(--shade,.3) * .4); }
+  & .wallpaper::before, & .wallpaper::after {
+    content:''; pointer-events:none; position:absolute; z-index:1; inset:-512px -36px 0 0;
+    background:var(--snow-far) repeat 0 0 / 512px 512px; opacity:.5;
+    animation:winter-snow 38s linear infinite;
+  }
+  & .wallpaper::after {
+    background-image:var(--snow-near); opacity:.58; animation-duration:21s;
+  }
+  & .dayhead p, & .brand .glass-only { color:#d5e5f7; }
+  & .dayhead h1 { text-shadow:0 2px 12px #061328a6; }
+  & .lesson.lecture { border-color:var(--lecture); }
+  @media (min-aspect-ratio: 1/1) {
+    & .glass-campus { background-image:var(--winter-sky); background-position:50% 36%; }
+  }
+  &[data-winter-view=alley] .glass-campus { background-image:var(--winter-alley); }
+  &[data-winter-view=clock] .glass-campus { background-image:var(--winter-clock); }
+  @media (prefers-reduced-motion:reduce), (prefers-reduced-transparency:reduce), print {
+    & .wallpaper::before, & .wallpaper::after { display:none; }
+  }
+  &[data-glass=lite] .wallpaper::before, &[data-glass=lite] .wallpaper::after { animation:none; }
+}
+/* Seamless tiles rendered with react-snowfall. No canvas redraw or layout
+   reads during navigation, and the original photo stays cached on iOS. */
+@keyframes winter-snow {
+  from { transform:translate3d(0,0,0); }
+  50% { transform:translate3d(-18px,256px,0); }
+  to { transform:translate3d(0,512px,0); }
+}
+
+/* Seasonal artwork from Fluent Emoji and GDJ. Keep it out of other palettes. */
+.winter-marks,.winter-when { display:none; }
+:root[data-style=glass][data-theme=winter-evening] {
+  --winter-edge:inset 0 1px 0 #e7f7ff42,inset 0 0 0 1px #cee8ff1f,0 6px 16px -12px #020d20;
+  --winter-ice:linear-gradient(134deg,#b3e1ff20 0%,#9ac7fd08 35%,transparent 68%),var(--c-fill);
+  --event:#c5afff;
+  & .term { --cal-credit:#88cfe4; --cal-vacation:#68c7a6; --cal-session:#f5bb64; }
+  & .day-button.off .pairs { display:none; }
+  & .day-button .winter-marks { display:flex; height:5px; gap:4px; margin-top:2px; }
+  & .day-button.off .winter-marks { margin-top:7px; }
+  & .day-button:has(.winter-marks) .pairs { margin-top:4px; }
+  & .winter-marks b { width:5px; height:5px; border-radius:50%; background:#88cfe4; }
+  & .winter-marks .exam { background:#f5bb64; }
+  & .winter-marks .retake { background:var(--event); }
+  & .day-button.off:has(.winter-marks):not(.today,[aria-pressed=true]) strong { color:var(--foreground); }
+  & .day-button[aria-pressed=true]:not(.today) strong, & .term-cell.selected:not(.today) .n {
+    background:linear-gradient(140deg,#ffffff,#c8eaff 72%,#98bddc)!important;
+    box-shadow:inset 0 1px 2px #fff,0 2px 12px #5ea8e547; color:#102540; text-shadow:none;
+  }
+  & :is(.term-cal,.term-day,.term-facts div,.session .session-subjects ul,.session .exam-question-subject,.session .session-empty) {
+    background:var(--winter-ice); box-shadow:var(--winter-edge);
+  }
+  & .term-day strong, & .session-subjects .session-dates time { color:#b6e4f3; }
+  & .session-subjects li:has(.winter-when) strong { color:var(--g-accent); }
+  & .winter-when {
+    display:inline-block; padding:3px 8px; margin-left:7px; border-radius:99px;
+    background:#eeb4672b; color:var(--g-accent); font-size:12px; font-weight:620; white-space:nowrap;
+  }
+  & .session-books { color:var(--g-accent); background:#142a43e8; box-shadow:var(--winter-edge); }
+  & .session-heading p svg { color:var(--lecture); }
+  & .term .term-facts .term-vacation {
+    background:url('/brand/winter-skate.webp') no-repeat bottom 7px right 9px / 41px auto,var(--winter-ice);
+    padding-bottom:44px;
+  }
+  & .day>.event-line { padding:15px 18px; box-shadow:var(--winter-edge); background:linear-gradient(115deg,#7491cc33,transparent 65%),#0f243ef0; }
+  & .day>.event-line time { color:var(--accent-ink); font-variant-numeric:tabular-nums; }
+  & .event-line.credit { --event:#88cfe4; }
+  & .event-line[data-exam] { --event:#f5bb64; }
+  & .day>.event-line[data-exam] time { color:var(--g-accent); }
+  & .lesson:not(.past,.current) { --g-tint:linear-gradient(124deg,#bddfff1f,transparent 65%); }
+  & .lesson.current { --g-tint:linear-gradient(130deg,#ffcc801e,transparent 72%); }
+  & .list .lesson:not(.lecture,.current), & .week-day { box-shadow:var(--winter-edge); }
+  & .week-day.today .week-head { background:linear-gradient(112deg,#fcc57829,transparent); }
+  & .gap .gap-label { color:#e4edf9; box-shadow:var(--winter-edge); }
+  & .gap .gap-label::before { content:''; width:24px; height:24px; background:url('/brand/winter-tea.webp') no-repeat center / contain; }
+  /* A winter postcard. The silhouette stays below the text and the link. */
+  & .day .empty {
+    isolation:isolate; overflow:hidden; padding:24px 18px 62px; color:#d5e5f7;
+    background:radial-gradient(ellipse at 48% -15%,#4c7ba9b0,transparent 66%),
+      url('/brand/snow-far.webp') repeat top / 500px auto,linear-gradient(175deg,#0c2041f5 22%,#213e5ef5 70%,#456487f0);
+    box-shadow:var(--winter-edge);
+  }
+  & .day .empty svg { display:none; }
+  & .day .empty::before {
+    content:''; display:block; position:static; margin:0 auto; width:85px; height:85px;
+    background:url('/brand/winter-snowman.webp') center / contain no-repeat; mask:none; border-radius:0; padding:0;
+  }
+  & .day[data-scene=festive] .empty::before { background-image:url('/brand/winter-tree.webp'); }
+  & .day:is([data-scene=before],[data-scene=classes]) .empty::before { background-image:url('/brand/winter-moon.webp'); }
+  & .day .empty::after {
+    content:''; position:absolute; pointer-events:none; inset:auto -3px -2px; height:62px;
+    background:#0b1c34; z-index:-1;
+    mask:url('/brand/winter-forest.webp') center bottom/100% 100% no-repeat,url('/brand/winter-forest.webp') center bottom/62% 70% repeat-x;
+  }
+  & .day .empty p { margin:8px auto 0; max-width:21ch; font-size:clamp(18px,4.7vw,22px); line-height:1.24; }
+  & .day .empty small { margin-top:7px; }
+  & .day .empty .text-button { color:var(--g-accent); text-underline-offset:4px; }
+}

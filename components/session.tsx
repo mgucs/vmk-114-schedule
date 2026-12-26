@@ -18,14 +18,17 @@ const seasons:Record<string,string> = {winter:'Зима', spring:'Весна', s
 const years = (year:number) => `${year}/${String(year+1).slice(-2)}`;
 const facultyLink = {url:'https://cs.msu.ru/studies/exams', label:'Сессия на сайте ВМК'};
 
+const dayCount=new Intl.NumberFormat('ru-RU',{style:'unit',unit:'day',unitDisplay:'long'});
 const dateLabel = new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'});
-function SubjectDates({dates}:{dates:string[]}) {
+function SubjectDates({dates,nearest,today}:{dates:string[];nearest?:string;today:string}) {
   if (!dates.length) return <span className="session-date-missing">Дата требует уточнения</span>;
-  return <>{dates.map((iso,i)=>{
+  const left=nearest && dates.includes(nearest) ? (Date.parse(nearest)-Date.parse(today))/86400000 : null;
+  const hint=left===null ? '' : left===0 ? 'Сегодня' : left===1 ? 'Завтра' : 'Через '+dayCount.format(left);
+  return <><span>{dates.map((iso,i)=>{
     const label=dateLabel.format(new Date(iso));
     const sameMonth=dates[i+1]?.slice(0,7)===iso.slice(0,7);
     return <Fragment key={iso}>{i>0 && ', '}<time dateTime={iso} aria-label={label}>{sameMonth ? Number(iso.slice(8)) : label}</time></Fragment>;
-  })}</>;
+  })}</span>{hint && <span className="winter-when">{hint}</span>}</>;
 }
 
 function SessionHeader({year,season,questions=false}:{year:number; season:string; questions?:boolean}) {
@@ -62,17 +65,20 @@ export function SessionView({session, archive, group, groupLabel=group, today, a
   const season=view?.season || coming;
   const questions=questionsFor(group,year,season);
   const categories=sessionSubjects(view || null,group,year,season);
-  const pages=categories.map(({label,subjects})=>({
-    label,
-    content:<section className="session-subjects">
-      {categories.length===1 && <h2>{label}</h2>}
-      <ul aria-label={label}>{subjects.map(({name,graded,dates,retakes})=><li key={name}>
-        <strong>{name}</strong>
-        <div className="session-dates"><SubjectDates dates={dates}/>{graded && <small>Зачёт с оценкой</small>}</div>
-        {retakes?.length && <div className="session-dates"><SubjectDates dates={retakes}/> — пересдача коллоквиума</div>}
-      </li>)}</ul>
-    </section>,
-  }));
+  const pages=categories.map(({label,subjects})=>{
+    const nearest=subjects.flatMap(s=>s.dates.concat(s.retakes||[])).filter(d=>d>=today).sort()[0];
+    return {
+      label,
+      content:<section className="session-subjects">
+        {categories.length===1 && <h2>{label}</h2>}
+        <ul aria-label={label}>{subjects.map(({name,graded,dates,retakes})=><li key={name}>
+          <strong>{name}</strong>
+          <div className="session-dates"><SubjectDates dates={dates} nearest={nearest} today={today}/>{graded && <small>Зачёт с оценкой</small>}</div>
+          {retakes?.length && <div className="session-dates"><SubjectDates dates={retakes} nearest={nearest} today={today}/> — пересдача коллоквиума</div>}
+        </li>)}</ul>
+      </section>,
+    };
+  });
   const sources=view?.sources.filter(s=>s.groups ? s.groups.includes(group) : pages.length>0) || [];
 
   return <section className="session">

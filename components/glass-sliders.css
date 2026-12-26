@@ -70,10 +70,8 @@
   & .dayhead:has(vmk-glass-segmented) { height:auto; min-height:62px; gap:2px 6px; }
   & .dayhead:has(vmk-glass-segmented) h1 { grid-area:1/1; font-size:clamp(23px,7vw,31px); }
   & .dayhead vmk-glass-segmented { grid-area:1/2/2/-1; justify-self:end; }
-  & .dayhead .dayhead-back { grid-area:2/3; justify-self:end; height:26px; }
   & .dayhead .dayhead-back:not([data-on]) { display:none; }
   & .dayhead p { margin:0; height:auto; white-space:normal; }
-  & .dayhead:has(.dayhead-back[data-on]) p { grid-column:1/3; text-wrap:balance; }
   & .term-top { gap:5px; height:auto; min-height:36px; }
   & .term-top h2 { min-width:0; white-space:normal; line-height:1.15; }
   & .term-top .term-today { margin-right:0; padding-inline:8px; }
@@ -95,5 +93,88 @@
     & vmk-glass-segmented { font-size:12px; }
     & vmk-glass-segmented[data-size=sm] { width:121px; }
     & vmk-glass-dock { font-size:10px; }
+  }
+}
+
+/* FullCalendar listWeek 6.1.19, MIT, adapted to the site's snap pages.
+   Keep the time column and markers aligned across classes and assessments. */
+:root[data-style=glass][data-glass-controls] {
+  & .dayhead {
+    grid-template-columns:minmax(0,1fr) max-content max-content;
+    grid-template-rows:36px minmax(30px,auto);
+    min-height:68px; row-gap:1px; margin-bottom:8px;
+  }
+  & .dayhead p { margin:0; line-height:18px; font-size:13px; }
+  & .dayhead:has(.dayhead-back[data-on]) p { grid-column:1/3; text-wrap:balance; }
+  & .dayhead .dayhead-back {
+    grid-area:2/3; justify-self:end; position:relative; gap:5px;
+    height:28px; padding:0 2px; font-size:12.5px; font-weight:620;
+    background:none; color:var(--g-accent); text-shadow:0 1px 7px var(--background);
+  }
+  & .dayhead-back::before { content:''; position:absolute; inset:-4px -3px; }
+  & .dayhead .dayhead-back:active { opacity:.68; }
+  & .dayhead .dayhead-back svg { width:14px; height:14px; stroke-width:2.2; }
+  & .week-list { gap:12px; }
+  /* WebKit otherwise replaces 190px placeholders one by one on short
+     holiday weeks. Only the visible week needs all seven real heights. */
+  & .pager>.current .week-day { content-visibility:visible; }
+  & .week-day { padding:0 0 4px; overflow:hidden; border-radius:21px;
+    background:color-mix(in srgb,var(--c-fill) 58%,var(--card)); }
+  & .week-day.off { padding:0; }
+  & .week-head {
+    display:grid; grid-template-columns:max-content minmax(0,1fr) auto;
+    gap:7px; align-items:baseline; min-height:46px; padding:12px 14px;
+    background:color-mix(in srgb,var(--foreground) 4%,transparent);
+  }
+  & .week-day.today .week-head { background:color-mix(in srgb,var(--g-accent) 11%,transparent); }
+  & .week-head b { font-size:16px; font-weight:680; letter-spacing:-.02em; }
+  & .week-head span, & .week-head small { font-size:12.5px; line-height:1.35; }
+  & .week-head small { white-space:normal; text-align:right; }
+  & .week-head span { white-space:nowrap; }
+  & .week-rows { padding:0 14px; }
+  & .week-rows li, & .week-day .event-line {
+    align-items:center; display:grid; column-gap:9px; grid-template-columns:41px 6px minmax(0,1fr) minmax(0,auto) 30px;
+    padding:9px 0; min-height:51px; font-size:14px; line-height:1.28;
+  }
+  & .week-rows li>span { font-weight:600; }
+  & .week-rows li.done>:is(i,span) { opacity:.78; }
+  & .week-rows li>small { max-width:76px; overflow-wrap:anywhere; font-size:12px; font-weight:550; }
+  & .week-rows li>i { background:var(--muted-foreground); }
+  & .week-rows li.lecture>i { background:var(--lecture); }
+  & .week-rows li.now>i { background:var(--now); }
+  & .week-rows li>.absence-button { width:30px; height:30px; border-radius:50%; }
+  & .week-rows time, & .week-day .event-line time {
+    font-size:13px; line-height:1.2; font-weight:630; letter-spacing:-.015em; white-space:nowrap;
+    color:var(--foreground); font-variant-numeric:tabular-nums;
+  }
+  & .week-rows li.now time, & .week-rows li.now>span { color:var(--now); }
+  & .week-day time small { display:block; font-size:11.5px; font-weight:480; margin-top:3px; color:var(--muted-foreground); text-align:left; }
+  & .week-day .event-line {
+    grid-template-columns:41px 6px minmax(0,1fr); margin:0 14px;
+    background:none; border-radius:0; font-weight:610; overflow-wrap:anywhere;
+  }
+  & .week-day .event-line::before { width:6px; height:6px; grid-column:2; grid-row:1; box-shadow:none; }
+  & .week-day .event-line time { grid-column:1; grid-row:1; }
+  & .week-day .event-line span small { font-size:12px; font-weight:470; line-height:1.35; }
+  & .week-day .event-line:not(:has(time)) { grid-template-columns:6px 1fr; }
+  & .week-day .event-line:not(:has(time))::before { grid-column:1; }
+  & .week-day .event-line+.event-line, & .week-day .event-line+.week-rows li:first-child { border-top:1px solid var(--hair); }
+  @media (max-width:460px) {
+    & .week-rows li { grid-template-columns:41px 6px minmax(0,1fr) 30px; row-gap:2px; }
+    & .week-rows li>time, & .week-rows li>i { grid-row:1/3; }
+    & .week-rows li>span { grid-column:3; align-self:end; }
+    & .week-rows li>small { grid-column:3; text-align:left; align-self:start; max-width:none; }
+    & .week-rows li>small:empty { display:none; }
+    & .week-rows li:has(>small:empty)>span { grid-row:1/3; align-self:center; }
+    & .week-rows li>.absence-button { grid-column:4; grid-row:1/3; }
+    & .dayhead:has(.dayhead-back[data-on]) .dayhead-time { display:none; }
+  }
+  @media (max-width:360px) {
+    & .week-head { padding-inline:12px; gap:5px; }
+    & .week-head b { font-size:15px; }
+    & .week-head small, & .week-head span { font-size:12px; }
+    & .week-rows { padding-inline:12px; }
+    & .week-day .event-line { margin-inline:12px; }
+    & .dayhead p { font-size:12px; }
   }
 }

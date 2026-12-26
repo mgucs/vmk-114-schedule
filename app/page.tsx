@@ -1,6 +1,7 @@
 import {Action,useGlassControls} from '@/components/glass-controls';
 import React, {createContext, lazy, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties} from 'react';
-import {ArrowUpRight, DoorOpen, Ellipsis, CalendarDays, CalendarRange, ChevronDown, GraduationCap, History, ChevronLeft, ChevronRight, RefreshCw, Share2, WifiOff, X} from 'lucide-react';
+import {Button} from '@/components/ui/button';
+import {ArrowUpRight, CornerUpLeft, Ellipsis, CalendarDays, CalendarRange, ChevronDown, GraduationCap, History, ChevronLeft, ChevronRight, RefreshCw, Share2, WifiOff, X} from 'lucide-react';
 import {Dialog, DialogContent, DialogTitle, DialogDescription} from '@/components/ui/dialog';
 import {coursePdf,groupLabel,isFiit,cleanTitle, groupSchedule, teacherRows, verification} from '@/lib/schedule-model.mjs';
 import {ThemeButton,useCalendarExport,useIconPicker} from '@/components/personal-controls';
@@ -59,6 +60,7 @@ const weekday = (iso:string) => (new Date(iso+'T12:00:00Z').getUTCDay()+6)%7;
 const formatDate = (iso:string,options:Intl.DateTimeFormatOptions={day:'numeric',month:'long'}) => fmt({...options,timeZone:'Europe/Moscow'}).format(new Date(iso+'T12:00:00Z'));
 const stamp = (iso:string|null) => iso && Number.isFinite(Date.parse(iso)) ? fmt({timeZone:'Europe/Moscow',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(iso)) : 'нет данных';
 const plural = (n:number,forms:[string,string,string]) => forms[n%10===1&&n%100!==11?0:n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?1:2];
+const eventCount = (n:number) => n+' '+plural(n,['событие','события','событий']);
 const lessonCount = (n:number) => n ? `${n} ${plural(n,['пара','пары','пар'])}` : 'Без пар';
 // The six pairs of a VMK day; the strip shows a day as these six places. A class is one class: it takes the pair its
 // time overlaps most (PE at 16:50–18:20 touches the 5th and the 6th pair but is one class, in the 5th).
@@ -142,13 +144,16 @@ function MsuDecor() {
 
 // One week of the strip. It is drawn again only when what it shows changes: during a swipe of the days, only the week
 // the marked day leaves and the one it enters (all the weeks drawn ahead redrew on every day passing under the finger).
-const StripWeek = memo(function StripWeek({start, data, today, pressed, onPick}:{start:string; data:Schedule; today:string; pressed:string; onPick:(date:string)=>void}) {
+const StripWeek = memo(function StripWeek({start, data, today, pressed, onPick, assessments}:{assessments:Map<string,string[]>; start:string; data:Schedule; today:string; pressed:string; onPick:(date:string)=>void}) {
   return <div className="days">{Array.from({length:7},(_,k)=>{
     const date=addDays(start,k), list=lessonsOn(data,date) as Lesson[], taken:string[]=Array(6).fill('');
     for (const l of list) for (const p of pairsOf(l)) taken[p] ||= l.type;
-    return <button key={k} data-date={date} className={`day-button ${date===today?'today':''} ${date<today?'past':''} ${list.length?'':'off'}`} aria-pressed={date===pressed} onClick={()=>onPick(date)} aria-label={`${dayNames[k]}, ${formatDate(date)}, ${lessonCount(list.length).toLowerCase()}`}>
+    const marks=assessments.get(date);
+    const summary=[list.length || !marks ? lessonCount(list.length).toLowerCase() : '',marks && eventCount(marks.length)].filter(Boolean).join(', ');
+    return <button key={k} data-date={date} className={`day-button ${date===today?'today':''} ${date<today?'past':''} ${list.length?'':'off'}`} aria-pressed={date===pressed} onClick={()=>onPick(date)} aria-label={`${dayNames[k]}, ${formatDate(date)}, ${summary}`}>
       <span>{shortDays[k]}</span><strong>{Number(date.slice(-2))}</strong><em>{dayNames[k]}</em>
       <i className="pairs" aria-hidden="true">{taken.map((t,j)=><b key={j} className={t}/>)}</i>
+      {marks && <i className="winter-marks" aria-hidden="true">{marks.slice(0,6).map((mark,i)=><b key={i} className={mark}/>)}</i>}
     </button>;})}</div>;
 });
 
@@ -245,6 +250,14 @@ export default function Home() {
   const missedDays = useMemo(()=>absenceDays(absences.marked,groupName),[absences.marked,groupName]);
   const officialWinter = [faculty.session,...faculty.archive].find(s=>isCurrent(s,data.year) && s?.season==='winter');
   const groupAgenda = useMemo(()=>sessionAgenda(groupName,data.year,officialWinter),[groupName,data.year,officialWinter]);
+  const assessments=useMemo(()=>{
+    const days=new Map<string,string[]>();
+    for(const entry of groupAgenda){
+      const kind=entry.exam?'exam':entry.commission || entry.retake?'retake':'credit';
+      days.set(entry.date,[...(days.get(entry.date)||[]),kind]);
+    }
+    return days;
+  },[groupAgenda]);
   const history = saved.snapshot.history;
   const updatedPdfs = useMemo(()=>pdfsAfter(history,asset(coursePdf(course)),course), [history,course]);
 
@@ -308,6 +321,15 @@ export default function Home() {
   const months = view==='day' ? monthOf(selected) : [...new Set([monthOf(monday),monthOf(week[6])])].join(' — ');
   const weekRange = week[0].slice(5,7)===week[6].slice(5,7) ? `${Number(week[0].slice(-2))}–${formatDate(week[6])}` : `${formatDate(week[0])} – ${formatDate(week[6])}`;
   const shownWeekCount = week.reduce((n,date)=>n+lessonsOn(data,date).length,0);
+  // During the assessment period the default day can be an empty tomorrow.
+  // Return to a real class or assessment, and hide the link on its own week.
+  const returnDate=lessonsOn(data,focus).length ? focus :
+    groupAgenda.find(e=>e.date>today || (e.date===today && (e.end||e.time)>clock))?.date ?? today;
+  function activityCount(count:number,dates:string[]){
+    if(count)return lessonCount(count);
+    const n=groupAgenda.filter(e=>dates.includes(e.date)).length + dates.reduce((sum,d)=>sum+eventsOn(groupName,d).length,0);
+    return n ? eventCount(n) : 'Без пар';
+  }
   // The academic year's days and weeks have fixed places in the pagers (snap-pager.tsx); page i is the i-th day
   // (or week) from rangeStart. The range always holds today and the chosen day.
   const rangeStart = (()=>{ const a=[`${data.year}-08-01`,addDays(today,-60),selected].sort()[0]; return addDays(a,-weekday(a)); })();
@@ -343,7 +365,7 @@ export default function Home() {
   function aboutDay(d:string) {
     const list = lessonsOn(data,d) as Lesson[], first = list.reduce((s,l)=>!s||l.start<s?l.start:s,''), last=lastTime(list);
     const odd = fiit ? weekOf(faculty.term,d)?.odd : undefined;
-    return <>{formatDate(d)} · {lessonCount(list.length).toLowerCase()}{first && ` · ${first}–${last}`}{odd!=null && ` · ${odd?'нечётная':'чётная'}`}</>;
+    return <>{formatDate(d)} · {activityCount(list.length,[d]).toLowerCase()}{first && <span className="dayhead-time">{` · ${first}–${last}`}</span>}{odd!=null && ` · ${odd?'нечётная':'чётная'}`}</>;
   }
 
   useEffect(()=>{
@@ -388,7 +410,7 @@ export default function Home() {
   const pageDate = (id:string) => id.slice(id.indexOf(':')+1);
   // Drawn pages are reused while nothing they show has changed: turning a day used to redraw the current day and
   // both neighbours (twice, with the deferred neighbours), which froze the day lens for a moment on every turn.
-  const baseDeps = [data.hash, groupName, JSON.stringify(faculty.term), today, focus, JSON.stringify(subgroups.selected), JSON.stringify(homework.tasks), JSON.stringify([...absences.marked]), JSON.stringify(groupAgenda),
+  const baseDeps = [!!kit, data.hash, groupName, JSON.stringify(faculty.term), today, focus, JSON.stringify(subgroups.selected), JSON.stringify(homework.tasks), JSON.stringify([...absences.marked]), JSON.stringify(groupAgenda),
     homework.editing, homework.error, JSON.stringify(recent), faculty.notices.join('|'), checks.map(w=>w.id+w.text).join()].join('§');
   const liveDeps = `${baseDeps}§${clock}§${nextId}§${JSON.stringify(glance)}`;
   const pageCache = useRef(new Map<string,{deps:string; node:React.ReactNode}>());
@@ -407,11 +429,12 @@ export default function Home() {
     const id = absenceId(groupName,date,lesson);
     return <AbsenceButton subject={cleanTitle(lesson)} pressed={absences.marked.has(id)} onToggle={()=>absences.toggle(id)}/>;
   }
-  function eventLines(date:string) {
+  function eventLines(date:string,agenda=false) {
     return [
       ...eventsOn(groupName,date).map(e=><p key={e.title} className={`event-line ${e.kind}`}>{e.title}</p>),
-      ...groupAgenda.filter(e=>e.date===date).map(e=><p key={[e.time,e.subject,e.room].join()} className={`event-line ${e.retake || e.commission ? 'colloquium' : 'credit'}`}>
-        <span>{announcedTime(e)} · {announcedType(e)} · {e.subject}{e.note && ` (${e.note})`}<small>{[announcedRoom(e), e.teacher, e.official?'ВМК':'По объявлению'].filter(Boolean).join(' · ')}</small></span>
+      ...groupAgenda.filter(e=>e.date===date).map(e=><p key={[e.time,e.subject,e.room].join()} data-exam={e.exam || undefined} className={`event-line ${e.retake || e.commission ? 'colloquium' : 'credit'}`}>
+        {agenda && <time>{e.time}{e.end && <small>{e.end}</small>}</time>}
+        <span>{!agenda && <><time>{announcedTime(e)}</time> · </>}{announcedType(e)} · {e.subject}{e.note && ` (${e.note})`}<small>{[announcedRoom(e), e.teacher, e.official?'ВМК':'По объявлению'].filter(Boolean).join(' · ')}</small></span>
       </p>),
     ];
   }
@@ -419,6 +442,7 @@ export default function Home() {
     const list=lessonsOn(data,date) as Lesson[];
     const kind=dayKind(faculty.term,date);
     const events=eventLines(date);
+    const newYear=/-(12-31|01-0[1-8])$/.test(date);
     const items:React.ReactNode[]=[];
     let until='';
     for (const l of list) {
@@ -431,34 +455,34 @@ export default function Home() {
       if (l.end>until) until=l.end;
     }
     const density = list.length<=2 ? 'roomy' : list.length===3 ? 'comfy' : 'compact';
-    return <section className="day" key={date} aria-label={formatDate(date)}>
+    return <section className="day" key={date} aria-label={formatDate(date)} data-scene={newYear?'festive':kind.kind}>
       {(date===today || date===focus) && glanceLine}
       {events}
       {list.length ? <div className={`list ${density} fill`}>{items}</div>
         : events.length ? null : kind.kind==='holiday' ? <div className="empty"><CalendarDays size={22}/><p>{kind.name}</p><small>Праздник, пар нет</small></div>
-        : kind.kind==='after' ? <div className="empty"><GraduationCap size={22}/><p>Занятия закончились {formatDate(kind.end)}</p><small>Дальше — зачёты и экзамены.</small><Action className="text-button" onClick={()=>setTab('session')}>Открыть сессию</Action></div>
+        : kind.kind==='after' ? <div className="empty"><GraduationCap size={22}/><p>Занятия закончились {formatDate(kind.end).replace(' ','\u00a0')}</p><small>Дальше — зачёты и экзамены.</small><Action className="text-button" onClick={()=>setTab('session')}>Открыть сессию</Action></div>
         : kind.kind==='before' ? <div className="empty"><CalendarDays size={22}/><p>Занятия начнутся {formatDate(kind.start)}</p></div>
         : <div className="empty"><CalendarDays size={22}/><p>Пар нет — отдыхай</p></div>}
     </section>;
   }  // The week at a glance: a day is one card, a class one line — its start, subject and room. The whole of a class
   // (teachers, homework, notes) is on its day; a tap on the card opens it.
   function renderWeekDay(date:string) {
-    const list=lessonsOn(data,date) as Lesson[], kind=dayKind(faculty.term,date), events=eventLines(date);
+    const list=lessonsOn(data,date) as Lesson[], kind=dayKind(faculty.term,date), events=eventLines(date,!!kit);
     const first=list[0]?.start, last=lastTime(list);
     const open=()=>{setView('day');go(date);scrollTo({top:0});};
     const rooms=(l:Lesson)=>roomFor(l,subgroups.selected) || [...new Set((teacherRows(l.detail) as {room:string}[]).map(r=>r.room).filter(Boolean))].join(', ');
-    const off=!list.length && (kind.kind==='holiday' ? kind.name : 'Без пар');
+    const off=!list.length && !(kit && events.length) && (kind.kind==='holiday' ? kind.name : 'Без пар');
     return <section key={date} className={`week-day ${date===today?'today':''} ${date<today?'past':''} ${off?'off':''}`} aria-label={formatDate(date)} onClick={open}>
       <button className="week-head" onClick={e=>{e.stopPropagation();open();}} aria-label={`${dayNames[weekday(date)]}, ${formatDate(date)}: открыть день`}>
         <b>{date===today ? 'Сегодня' : dayNames[weekday(date)]}</b><span>{formatDate(date,{day:'numeric',month:'short'})}</span>
-        <small>{off || `${lessonCount(list.length)} · ${first}–${last}`}</small>
+        <small>{off || (kit ? activityCount(list.length,[date]) : `${lessonCount(list.length)} · ${first}–${last}`)}</small>
       </button>
       {events}
       {list.length>0 && <ol className="week-rows">{list.map(l=>{
         const now=date===today && !!clock && clock>=l.start && clock<l.end, past=date<today || (date===today && !!clock && clock>=l.end);
         const task=homework.tasks.find(t=>t.id===date+':'+l.id);
         return <li key={l.id} className={`${l.type} ${now?'now':''} ${past?'done':''}`}>
-          <time>{l.start}</time><i aria-hidden="true"/><span>{cleanTitle(l)}{changeFor(l.id) && <em className="week-tag changed">изм.</em>}{task && !task.done && <em className="week-tag">ДЗ</em>}</span><small>{rooms(l)}</small>{absenceButton(date,l)}
+          <time>{l.start}{kit && <small>{l.endUnknown?'…':l.end}</small>}</time><i aria-hidden="true"/><span>{cleanTitle(l)}{changeFor(l.id) && <em className="week-tag changed">изм.</em>}{task && !task.done && <em className="week-tag">ДЗ</em>}</span><small>{rooms(l)}</small>{absenceButton(date,l)}
         </li>;})}</ol>}
     </section>;
   }
@@ -497,18 +521,21 @@ export default function Home() {
       <SnapPager key={'strip'+rangeStart} className="week-strip" count={weekTotal} index={weekIndex} keep={Math.floor(span(rangeStart,focus)/7)} label="Недели" handle={strip}
         onSettle={i=>settleOn(addDays(rangeStart,7*i+weekday(selected)))}
         render={i=>{const start=addDays(rangeStart,7*i), end=addDays(start,6); return <LiveDay selected={selected}>{d=>
-          <StripWeek start={start} data={data} today={today} pressed={view==='day' && d>=start && d<=end ? d : ''} onPick={pickDay}/>}</LiveDay>;}}/>
+          <StripWeek start={start} data={data} assessments={assessments} today={today} pressed={view==='day' && d>=start && d<=end ? d : ''} onPick={pickDay}/>}</LiveDay>;}}/>
       <Action className="icon-button" aria-label={view==='day'?'Следующий день':'Следующая неделя'} onClick={()=>shift(1)}><ChevronRight/></Action>
     </nav>
     {/* Стекло: under the strip, the chosen day in large type — it is what the page is about — and one quiet line under
-        it. «Неделя»/«День» and «К ближайшим» sit on its right. Each line has a fixed height whatever the day, and
+        it. «Неделя»/«День» and «К ближайшим» sit on its right. Each line has a fixed minimum height, and
         during a swipe it follows the day passing under the finger (live-day.tsx). */}
-    <LiveDay selected={selected}>{d=>{const away = view==='week' ? pinned!==null : d!==focus; return <div className="dayhead glass-only">
+    <LiveDay selected={selected}>{d=>{const away = view==='week' ? !week.includes(returnDate) : d!==returnDate; return <div className="dayhead glass-only">
       <div className="dayhead-text">
         <h1>{view==='day' ? nearOf(d) || dayNames[weekday(d)] : 'Неделя'}</h1>
-        <p>{view==='day' ? aboutDay(d) : <>{weekRange} · {lessonCount(shownWeekCount)}{parity!=null && ` · ${parity?'нечётная':'чётная'}`}</>}</p>
+        <p>{view==='day' ? aboutDay(d) : <>{weekRange} · {activityCount(shownWeekCount,week).toLowerCase()}{parity!=null && ` · ${parity?'нечётная':'чётная'}`}</>}</p>
       </div>
-      <Action className="dayhead-back" data-on={away || undefined} tabIndex={away ? 0 : -1} aria-hidden={!away || undefined} onClick={()=>go(focus)}>{focus===today?'Сегодня':'К ближайшим'}</Action>
+      <Button variant="ghost" size="xs" className="dayhead-back" data-on={away || undefined} tabIndex={away ? 0 : -1}
+        aria-hidden={!away || undefined} onClick={()=>go(returnDate)} title={formatDate(returnDate)}>
+        <CornerUpLeft aria-hidden="true"/>{returnDate===today?'Сегодня':'К ближайшим'}
+      </Button>
       {kit?<kit.GlassTabs size="sm" aria-label="Вид расписания" value={view} onValueChange={v=>{setView(v);scrollTo({top:0});}} options={[{value:"day",label:"День"},{value:"week",label:"Неделя"}]}/>: <button className="view-toggle" aria-pressed={view==='week'} onClick={()=>{setView(view==='week'?'day':'week');scrollTo({top:0});}}>{view==='week'?'День':'Неделя'}</button>}
     </div>;}}</LiveDay>
 
@@ -548,7 +575,6 @@ export default function Home() {
       <Action className="brand" onClick={()=>{setPickerCourse(Number(groupName[0]));setGroupsOpen(true);}} aria-label={`Группа ${label}, сменить`}><span className="brandmark" aria-hidden="true"><i style={{maskImage:`url(${asset('brand/vmk-mark.png')})`, WebkitMaskImage:`url(${asset('brand/vmk-mark.png')})`}}/></span><span><small className="glass-only">МГУ · ВМК<i className={`brand-status ${tone}`} aria-hidden="true"/></small><strong>{label}{course<=4?' группа':''} <ChevronDown size={14}/></strong></span></Action>
       <div className="header-actions">
         <a className="vmk-link" href="https://cs.msu.ru/studies/schedule" target="_blank" rel="noreferrer" aria-label="Расписание на сайте ВМК">ВМК<ArrowUpRight size={13}/></a>
-        <Action className="icon-button" aria-label="Свободные аудитории" title="Свободные аудитории" aria-haspopup="dialog" onClick={()=>setRoomsOpen(true)}><DoorOpen size={19}/></Action>
         {search.button}
         <ThemeButton/>
         <Action className="icon-button more-button" aria-label="Ещё" aria-haspopup="dialog" onClick={()=>setMoreOpen(true)}><Ellipsis size={20}/></Action>
@@ -616,6 +642,7 @@ export default function Home() {
       <DialogTitle>Ещё</DialogTitle>
       <DialogDescription className="sr-only">Пропуски, изменения, подгруппы, учебная часть, диски, PDF и статус расписания</DialogDescription>
       <div className="more-list" onClick={e=>{if((e.target as Element).closest('button,a'))setMoreOpen(false);}}>
+        <button type="button" aria-haspopup="dialog" onClick={()=>setRoomsOpen(true)}>Свободные аудитории</button>
         <button type="button" aria-label="Пропуски" onClick={()=>setAbsencesOpen(true)}>Пропуски</button>
         {history.length>0 && <button className={Date.now()-Date.parse(history[0].detectedAt)<RECENT?'fresh-changes':''} onClick={()=>setChangesOpen(true)}>Изменения расписания</button>}
         <button onClick={()=>setStatsOpen(true)}>Сколько пар · {weekCount} в неделю</button>

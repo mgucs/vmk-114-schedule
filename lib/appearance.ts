@@ -9,6 +9,7 @@ export const THEMES = [
   ['steel','Сталь','dark',['#17181b','#7aa7ff','#ff7a7a']], ['onyx','Оникс','dark',['#0d0d0f','#c9a96e','#ece7de']],
   ['night','Ночь','dark',['#15130f','#e8b923','#ff6a48']], ['graphite','Графит','dark',['#111214','#b8f34a','#ff4f8b']],
   ['winter','Зима','dark',['#0b1220','#6ea8ff','#ff6b9a']], ['autumn','Осень','dark',['#17100b','#ea7a36','#ff5e3a']], ['amber','Тёплая осень','dark',['#160f06','#ffb547','#ffd27a']],
+  ['winter-evening','Зимний вечер','dark',['#0b172b','#88c0d0','#ebcb8b']],
 ] as const;
 // Layout and type, independent of the colour theme.
 export const STYLES = [

@@ -3,6 +3,7 @@ import type {announcedSession} from '../lib/announced-credits.mjs';
 import React,{useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {CalendarPlus} from 'lucide-react';
 import {STYLES,THEMES} from '../lib/appearance';
+import {storageKeys,writeStorage} from '../lib/storage.mjs';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from './ui/dialog';
 import {calendarFile} from '../lib/calendar.mjs';
 import {eventsOf} from '../lib/events.mjs';
@@ -30,6 +31,23 @@ export function LiquidSlider(){
   </div>;
 }
 
+const winterViews=[
+  {value:'msu',label:'ГЗ МГУ'}, {value:'alley',label:'Аллея'}, {value:'clock',label:'Часы'},
+];
+function WinterView(){
+  const kit=useGlassControls();
+  const [view,setView]=useState(()=>document.documentElement.dataset.winterView || 'msu');
+  const select=(key:string)=>{
+    document.documentElement.dataset.winterView=key;
+    writeStorage(storageKeys.winterView,key);
+    setView(key);
+  };
+  return kit?<kit.GlassTabs aria-label="Зимний пейзаж" value={view} options={winterViews} onValueChange={select}/>:
+    <div className="scheme-switch" role="radiogroup" aria-label="Зимний пейзаж">
+      {winterViews.map(({value,label})=><button key={value} role="radio" aria-checked={view===value} onClick={()=>select(value)}>{label}</button>)}
+    </div>;
+}
+
 type Sheet = {setOpen:(open:boolean)=>void};
 export function ThemeSettings({choice,pick,style,pickStyle,setOpen}:Sheet & {
   choice:string;pick:(value:string)=>void;style:string;pickStyle:(value:string)=>void;
@@ -53,7 +71,10 @@ export function ThemeSettings({choice,pick,style,pickStyle,setOpen}:Sheet & {
       {scheme==='auto'
         ? <p className="dial-name">Как в системе</p>
         : <><Dial key={scheme} className="theme-dial" label="Тема" items={themeItems} value={choice} onPick={pick}/>
-          <p className="dial-name">{THEMES.find(t=>t[0]===choice)?.[1]||''}</p></>}
+          <p className="dial-name">{choice==='winter-evening'
+            ? <a href={import.meta.env.BASE_URL+'brand/winter-credits.txt'} target="_blank" rel="noopener noreferrer" title="Авторы фотографий и лицензии">Зимний вечер ⓘ</a>
+            : THEMES.find(t=>t[0]===choice)?.[1]||''}</p></>}
+      {style==='glass' && choice==='winter-evening' && <WinterView/>}
       {style==='glass' && <LiquidSlider/>}
     </DialogContent></Dialog>
   </>;

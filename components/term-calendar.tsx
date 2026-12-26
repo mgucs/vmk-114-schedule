@@ -228,7 +228,7 @@ export function TermCalendar({term, sessions, group, today, academicYear, classe
         {[weeksLeft > 0 && <div key="weeks"><b>{weeksLeft} {plural(weeksLeft,['неделя','недели','недель'])}</b><span>занятия до {dayAbbr(classesEnd)}</span></div>,
           soon && <div key="soon"><b>{days(today, soon.d) === 0 ? 'Сегодня' : `Через ${days(today, soon.d)} ${plural(days(today, soon.d),['день','дня','дней'])}`}</b><span>{soon.what}</span></div>,
           !upcoming && <div key="session"><b>Сессия</b><span>{own.some(s=>s.season==='winter') ? 'впереди ничего нет' : winterSession ? approx(winterSession)+spanAbbr(winterSession.start, winterSession.end) : 'конец декабря – январь'}</span></div>,
-          nextBreak && <div key="break"><b>Каникулы</b><span>{approx(nextBreak)}{spanAbbr(nextBreak.start, nextBreak.end)}</span></div>].filter(Boolean).slice(0, 3)}
+          nextBreak && <div key="break" className="term-vacation"><b>Каникулы</b><span>{approx(nextBreak)}{spanAbbr(nextBreak.start, nextBreak.end)}</span></div>].filter(Boolean).slice(0, 3)}
       </>}
     </div>
 

@@ -59,7 +59,10 @@ export function SnapPager({count, index, render, onSettle, onPeek, handle, class
       el.style.overflowX = 'hidden'; clearTimeout(frozen.current); frozen.current = window.setTimeout(thaw, 700);
     }
     shown.current = i; peeked.current = i; gliding.current = true; reported.current = [];
-    el.scrollTo({left:i * width(), behavior:glide && !calm() ? 'smooth' : 'auto'});
+    // A selected day and its heading must land in the same paint. A
+    // programmatic WebKit glide leaves the new day's card off-centre
+    // after the date has already changed. Finger swipes stay native.
+    el.scrollTo({left:i * width(), behavior:alignOnIdle ? 'instant' : glide && !calm() ? 'smooth' : 'auto'});
     if (alignOnIdle) checkLater.current?.();
   }
   const mounted = useRef(false);
@@ -81,7 +84,7 @@ export function SnapPager({count, index, render, onSettle, onPeek, handle, class
     let timer = 0;
     function later(){
       clearTimeout(timer);
-      timer=window.setTimeout(()=>done(true),alignOnIdle ? 150 : 120);
+      timer=window.setTimeout(()=>done(true),alignOnIdle ? 80 : 120);
     }
     checkLater.current=later;
     function done(idle=false) {
