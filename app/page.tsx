@@ -1,6 +1,6 @@
 import {Action,useGlassControls} from '@/components/glass-controls';
 import React, {createContext, lazy, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties} from 'react';
-import {ArrowUpRight, Ellipsis, CalendarDays, CalendarRange, ChevronDown, GraduationCap, History, ChevronLeft, ChevronRight, RefreshCw, Share2, WifiOff, X} from 'lucide-react';
+import {ArrowUpRight, DoorOpen, Ellipsis, CalendarDays, CalendarRange, ChevronDown, GraduationCap, History, ChevronLeft, ChevronRight, RefreshCw, Share2, WifiOff, X} from 'lucide-react';
 import {Dialog, DialogContent, DialogTitle, DialogDescription} from '@/components/ui/dialog';
 import {coursePdf,groupLabel,isFiit,cleanTitle, groupSchedule, teacherRows, verification} from '@/lib/schedule-model.mjs';
 import {ThemeButton,useCalendarExport,useIconPicker} from '@/components/personal-controls';
@@ -35,6 +35,7 @@ import type {Lesson, Schedule, Table, Faculty, Snapshot} from '@/lib/schedule-ty
 
 const SessionView = lazy(() => import('@/components/session').then(m=>({default:m.SessionView})));
 const TermCalendar = lazy(() => import('@/components/term-calendar').then(m=>({default:m.TermCalendar})));
+const FreeRooms = lazy(() => import('@/components/free-rooms').then(m=>({default:m.FreeRooms})));
 const StatsDialog = lazy(() => import('@/components/term-stats').then(m=>({default:m.StatsDialog})));
 const PdfViewer = lazy(() => import('@/components/pdf-viewer').then(m=>({default:m.PdfViewer})));
 // three.js is loaded only when the map is opened.
@@ -215,6 +216,7 @@ export default function Home() {
   const [pinned,setPinned] = useState<string|null>(null);
   const [tab,setTab] = useState<Section|'map'>('schedule'), [mapFrom,setMapFrom] = useState<Section>('schedule'), [mapTarget,setMapTarget] = useState<{to:string; from:string|null; n:number}|null>(null);
   const [view,setView] = useState('day');
+  const [roomsOpen,setRoomsOpen] = useState(false);
   const [changesOpen,setChangesOpen] = useState(false);
   useEffect(()=>{const open=()=>setChangesOpen(true);window.addEventListener('vmk-open-changes',open);return()=>window.removeEventListener('vmk-open-changes',open);},[]);
   const [statusOpen,setStatusOpen] = useState(false), [pdfOpen,setPdfOpen] = useState(false);
@@ -466,6 +468,7 @@ export default function Home() {
       <Action className="brand" onClick={()=>{setPickerCourse(Number(groupName[0]));setGroupsOpen(true);}} aria-label={`Группа ${label}, сменить`}><span className="brandmark" aria-hidden="true"><i style={{maskImage:`url(${asset('brand/vmk-mark.png')})`, WebkitMaskImage:`url(${asset('brand/vmk-mark.png')})`}}/></span><span><small className="glass-only">МГУ · ВМК<i className={`brand-status ${tone}`} aria-hidden="true"/></small><strong>{label}{course<=4?' группа':''} <ChevronDown size={14}/></strong></span></Action>
       <div className="header-actions">
         <a className="vmk-link" href="https://cs.msu.ru/studies/schedule" target="_blank" rel="noreferrer" aria-label="Расписание на сайте ВМК">ВМК<ArrowUpRight size={13}/></a>
+        <Action className="icon-button" aria-label="Свободные аудитории" title="Свободные аудитории" aria-haspopup="dialog" onClick={()=>setRoomsOpen(true)}><DoorOpen size={19}/></Action>
         {search.button}
         <ThemeButton/>
         <Action className="icon-button more-button" aria-label="Ещё" aria-haspopup="dialog" onClick={()=>setMoreOpen(true)}><Ellipsis size={20}/></Action>
@@ -586,6 +589,7 @@ export default function Home() {
     {subgroups.dialog}
     {calendar.dialog}
     {appIcon.dialog}
+    {roomsOpen && <Deferred onClose={()=>setRoomsOpen(false)}><FreeRooms courses={courses} today={today} clock={clock} onClose={()=>setRoomsOpen(false)} openRoom={openRoom}/></Deferred>}
     {search.dialog}
     {teacherCard.dialog}
     {faculty.contacts && <Dialog open={contactsOpen} onOpenChange={setContactsOpen}><DialogContent className="changes-dialog contacts-card">

@@ -14,6 +14,44 @@ function textOf(items) {
   return text.replace(/\s+/g,' ').trim();
 }
 
+// Some current winter lists contain January dates from an earlier year.
+// Keep the subject in that case, but never silently move a date to a new year.
+function winterDates(text, year) {
+  const found=[];
+  for (const [,day,month,stamp] of text.matchAll(/\b(\d{1,2})\.(12|01)\.((?:20)?\d\d)\b/g)) {
+    const expected=month==='12' ? year : year+1;
+    if (+day>=1 && +day<=31 && 2000+Number(stamp.slice(-2))===expected)
+      found.push(expected+'-'+month+'-'+day.padStart(2,'0'));
+  }
+  for (const [,day,month] of text.matchAll(/\b(\d{1,2})\s+(декабря|января)(?!\s+20\d\d)/gi)) {
+    if (+day>=1 && +day<=31) found.push((/^д/i.test(month) ? year+'-12-' : (year+1)+'-01-')+day.padStart(2,'0'));
+  }
+  return found;
+}
+
+const validRoom=/^(?:П\s*[-–]\s*\d{1,2}|\d{2,3}(?:[-–]?[а-я])?)$/i;
+function bookings(dates, room, time) {
+  if (!room || !validRoom.test(room)) return [];
+  room=room.replace(/\s+/g,'').replace(/–/g,'-').replace(/(\d)-([а-я])$/i,'$1$2');
+  const clock=time?.match(/^([01]?\d|2[0-3])[.:]([0-5]\d)$/);
+  return dates.map(date=>clock ? {date,room,time:clock[1].padStart(2,'0')+':'+clock[2]} : {date,room});
+}
+
+function mergeAttempts(rows) {
+  const subjects=new Map();
+  for (const {dates,roomBookings,...row} of rows) {
+    const key=JSON.stringify([row.group,row.name,row.control]);
+    const item=subjects.get(key) || row;
+    if (dates?.length) item.dates=[...new Set([...(item.dates || []),...dates])].sort();
+    for (const entry of roomBookings || []) {
+      const current=item.roomBookings ||= [];
+      if (!current.some(b=>b.date===entry.date && b.room===entry.room && b.time===entry.time)) current.push(entry);
+    }
+    subjects.set(key,item);
+  }
+  return [...subjects.values()];
+}
+
 // Use only unambiguous initialisms of subjects taught to this same group.
 function expand(short, group) {
   const initials = title => title.split(/\s+/).map(w=>/^суперкомпьютер/i.test(w)?'СК':w===w.toUpperCase()?w:w[0]).join('').toLowerCase();
@@ -23,9 +61,11 @@ function expand(short, group) {
 
 // VMK repeats the column headings below the exam dates. Check both, and
 // preserve the abbreviations from the actual grid when a long name is absent.
-function integrated(items, {horizontal,vertical}, labels, groups) {
+function integrated(items, {horizontal,vertical}, labels, groups, year) {
   const y=Math.min(...vertical.map(v=>v.y0))+6;
+  const defaultTime=textOf(items.filter(i=>i.y<y)).match(/НАЧАЛО\s+ЭКЗАМЕНОВ\s+(\d{1,2}[.:]\d\d)/i)?.[1];
   const xs=edges(vertical.filter(v=>v.y0<y && v.y1>y).map(v=>v.x0));
+  const dateColumn=items.filter(i=>i.x+i.width/2>xs[0] && i.x+i.width/2<xs[1]);
   const result=[];
   for(let n=2; n<xs.length; n++) {
     const left=xs[n-1], right=xs[n], center=(left+right)/2;
@@ -35,10 +75,21 @@ function integrated(items, {horizontal,vertical}, labels, groups) {
     const header=normalized(cells[0]);
     const group=labels.get(header);
     if(!group || !/^[56]/.test(group) || normalized(cells.at(-2))!==header) continue;
-    for(const text of cells.slice(1,-2)) {
+    for(let i=1;i<cells.length-2;i++) {
+      const text=cells[i];
       const name=text.replace(/^\d{1,2}\.\d\d\.(?:20)?\d\d\s*/,'').replace(/^\d{1,2}[.:]\d\d\s*/, '').replace(/(?:^|\s)(?:П\s*[-–]\s*)?\d{1,3}[а-я]?\s*$/i,'')
         .replace(/^(?:э\/к|д\/в)\s*/i,'').replace(/([А-ЯЁ][а-яё]+[А-ЯЁ][а-яё]+)\s+([а-яё]{1,3})$/u,'$1$2').trim();
-      if(/[А-ЯЁA-Z]{2}/iu.test(name)) result.push({group,name:expand(name,groups[group]),control:['экзамен']});
+      if(!/[А-ЯЁA-Z]{2}/iu.test(name) || /комисси/i.test(name)) continue;
+      // Some columns have extra borders. Read the actual vertical span, not
+      // the row index. An explicit date inside a cell overrides a shared range.
+      const inline=text.match(/^\d{1,2}\.\d\d\.(?:20)?\d\d\b/)?.[0];
+      const stamp=inline || dateColumn.filter(d=>d.y>ys[i] && d.y<ys[i+1]).map(d=>d.str).join('');
+      const parsed=/[-–—]/.test(stamp) ? [] : winterDates(stamp,year);
+      const dates=parsed.length===1 ? parsed : [];
+      const suffix=text.slice(inline?.length || 0).trim();
+      const room=suffix.match(/\s(П\s*[-–]\s*\d{1,2}|\d{2,3}(?:[-–]?[а-я])?)$/i)?.[1];
+      const time=suffix.match(/^(\d{1,2}[.:]\d\d)\s/)?.[1] || defaultTime;
+      result.push({group,name:expand(name,groups[group]),control:['экзамен'],dates,roomBookings:bookings(dates,room,time)});
     }
   }
   return result;
@@ -63,9 +114,17 @@ function separate(items,labels,year) {
     const name=textOf(names.filter(i=>i.y>top && i.y<bottom));
     const control=items.find(i=>Math.abs(i.x-form.x)<3 && Math.abs(i.y-row.y)<3)?.str;
     if(!name || !/^(?:экз(?:\/ск)?|зач[её]т)$/i.test(control)) continue;
+    if (/комисси/i.test(name)) continue;
     const ids=row.str===course+' курс' ? common : [labels.get(normalized(row.str))];
+    const stamp=textOf(items.filter(i=>i.x>groupCol.x+3 && i.y>top && i.y<bottom));
+    const dates=winterDates(stamp,year);
+    // The date/time/place column sometimes has two dates for a single room,
+    // sometimes a date and a time only. Never take the minute field as a room.
+    const times=[...stamp.matchAll(/\b\d{1,2}:\d\d\b/g)];
+    const room=stamp.match(/(?:ауд\.?\s*|,\s*)(П\s*[-–]\s*\d{1,2}|\d{2,3}(?:[-–]?[а-я])?)$/i)?.[1];
+    const roomBookings=times.length>1 ? [] : bookings(dates,room,times[0]?.[0]);
     for(const group of ids) if(common.includes(group))
-      result.push({group,name,control:[/^экз/i.test(control)?'экзамен':'зачёт']});
+      result.push({group,name,control:[/^экз/i.test(control)?'экзамен':'зачёт'],dates,roomBookings});
   }
   return result;
 }
@@ -82,15 +141,15 @@ export async function masterAssessments(pdfjs,bytes,groups,year) {
     }).sort((a,b)=>a.y-b.y || a.x-b.x);
     const title=items.slice(0,20).map(i=>normalized(i.str)).join('');
     if(title.includes('зимняяэкзаменационнаясессия') && title.includes(year+'/'+(year+1)))
-      return integrated(items,borders(await page.getOperatorList(), pdfjs.OPS, page.view[3]),labels,groups);
-    return separate(items,labels,year);
+      return mergeAttempts(integrated(items,borders(await page.getOperatorList(), pdfjs.OPS, page.view[3]),labels,groups,year));
+    return mergeAttempts(separate(items,labels,year));
   } finally { await doc.destroy(); }
 }
 
 // The integrated master's credit sheet is grouped by course and stream, with
 // no student group numbers. Only a matching subject AND lecturer in the group's
 // actual timetable can establish membership. Commission rows are not credits.
-export function matchMasterCredits(items,groups) {
+export function matchMasterCredits(items,groups,year) {
   const rows=items.slice().sort((a,b)=>a.y-b.y || a.x-b.x);
   const out=[];
   const normalized=s=>s.toLowerCase().replace(/ннн/g,'нн').replace(/[^а-яё]/g,'');
@@ -102,9 +161,13 @@ export function matchMasterCredits(items,groups) {
     const start=Math.max(heading.y,(t.y+(times[k-1]?.y??heading.y))/2);
     const end=(t.y+(times[k+1]?.y??t.y+45))/2;
     const line=rows.filter(i=>i.y>start && i.y<end);
-    if (!line.some(i=>/^\d\d\.12\.?$/.test(i.str)) || line.some(i=>/комисси/i.test(i.str))) continue;
+    const stamps=line.filter(i=>i.x<t.x && /^\d\d\.12\.?$/.test(i.str));
+    if (stamps.length!==1 || line.some(i=>/комисси/i.test(i.str))) continue;
+    const dates=year ? winterDates(stamps[0].str.slice(0,5)+'.'+year,year) : [];
     const teacher=line.find(i=>/^[А-ЯЁ][а-яё]+ [А-ЯЁ]\.[А-ЯЁ]\.$/.test(i.str));
     if (!teacher) continue;
+    const roomHeading=rows.findLast(i=>i.y>heading.y && i.y<t.y && /^Ауд\.?$/i.test(i.str));
+    const room=roomHeading && line.find(i=>i.x>teacher.x && Math.abs(i.x-roomHeading.x)<10 && validRoom.test(i.str))?.str;
     const parts=line.filter(i=>i.x>t.x+t.width && i.x<teacher.x && !/Предмет/i.test(i.str)).map(i=>i.str).join(' ');
     const stream=Number(parts.match(/([123])\s*поток/i)?.[1]);
     if ((course===6 || /поток/i.test(parts)) && !stream) continue;
@@ -113,10 +176,10 @@ export function matchMasterCredits(items,groups) {
     for (const [group,info] of Object.entries(groups)) {
       if (+group[0]!==course || (stream && info.page!==stream)) continue;
       const lesson=info.lessons?.find(l=>normalized(l.title).startsWith(title) && l.detail.includes(teacher.str.split(' ')[0]+' '));
-      if (lesson) out.push({group,name:lesson.title,control:['зачёт']});
+      if (lesson) out.push({group,name:lesson.title,control:['зачёт'],dates,roomBookings:bookings(dates,room,t.str)});
     }
   }
-  return out;
+  return mergeAttempts(out);
 }
 
 export async function masterCredits(pdfjs,bytes,groups,year) {
@@ -131,8 +194,8 @@ export async function masterCredits(pdfjs,bytes,groups,year) {
       const items=(await page.getTextContent()).items.filter(i=>i.str?.trim()).map(i=>({
         str:i.str.trim(),x:i.transform[4],y:page.view[3]-i.transform[5],width:i.width
       }));
-      result.push(...matchMasterCredits(items,groups));
+      result.push(...matchMasterCredits(items,groups,year));
     }
-    return result;
+    return mergeAttempts(result);
   } finally { await doc.destroy(); }
 }

@@ -12,10 +12,13 @@
 .session-subjects {margin-top:14px;}
 .session-subjects h2 {margin:0 0 10px 2px; font-size:21px; line-height:1.16; font-weight:650; letter-spacing:-.03em;}
 .session-subjects ul {padding:0 16px; margin:0; background:var(--card); border:1px solid var(--hair); list-style:none; border-radius:20px;}
-.session-subjects li {padding:15px 0;}
+.session-subjects li {padding:12px 0;}
 .session-subjects li + li {border-top:1px solid var(--hair-strong);}
 .session-subjects strong {display:block; font-size:clamp(16px,4.4vw,19px); line-height:1.25; font-weight:600; letter-spacing:-.02em; overflow-wrap:anywhere; text-wrap:pretty;}
-.session-subjects small {display:block; margin-top:3px; font-size:13px; color:var(--muted-foreground);}
+.session-dates {margin-top:4px; color:color-mix(in srgb,var(--foreground) 83%,transparent); font-size:14px; line-height:1.35; font-weight:500; font-variant-numeric:tabular-nums;}
+.session-dates time {white-space:nowrap;}
+.session-dates small,.session-date-missing {font-size:13px; font-weight:500; color:var(--muted-foreground);}
+.session-dates small::before {content:" · ";}
 #exam-questions-title {scroll-margin-top:22px; outline:none;}
 .exam-question-subject header {gap:11px; padding:4px 0 14px;}
 .exam-question-subject header p {margin:2px 0 0;}

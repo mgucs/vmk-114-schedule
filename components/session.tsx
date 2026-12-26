@@ -1,6 +1,6 @@
 import {Action} from './glass-controls';
 import {sessionSubjects} from '@/lib/session-subjects';
-import {useState} from 'react';
+import {Fragment, useState} from 'react';
 import {ArrowDown, ArrowUpRight, BookOpen, Snowflake, Sun} from 'lucide-react';
 import {SessionPager} from './session-pager';
 import './session.css';
@@ -8,15 +8,25 @@ import {ExamQuestions, questionsFor} from './exam-questions';
 
 export type Exam = {date:string; time:string; room:string; subject:string; lecturer:string};
 export type Credit = {date:string; time:string; room:string; subject:string; teachers:string[]};
-export type ExamInfo = {short:string; name:string; lecturer:string; position:string; program:string; control?:string[]};
+export type ExamInfo = {short:string; name:string; lecturer:string; position:string; program:string; control?:string[]; datesByControl?:Partial<Record<string,string[]>>};
 export type Session = {title:string; season:string; year:number; sources:{url:string; label:string; groups?:string[]}[];
-  lists:Record<string,ExamInfo[]>; exams:Record<string,Exam[]>; credits:Record<string,Credit[]>};
+  roomBookings?:{date:string; room:string; time?:string; end?:string}[]; lists:Record<string,ExamInfo[]>; exams:Record<string,Exam[]>; credits:Record<string,Credit[]>};
 
 type Props = {session:Session|null; archive:Session[]; group:string; groupLabel?:string; today:string; academicYear:number};
 
 const seasons:Record<string,string> = {winter:'Зима', spring:'Весна', summer:'Лето'};
 const years = (year:number) => `${year}/${String(year+1).slice(-2)}`;
 const facultyLink = {url:'https://cs.msu.ru/studies/exams', label:'Сессия на сайте ВМК'};
+
+const dateLabel = new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'});
+function SubjectDates({dates}:{dates:string[]}) {
+  if (!dates.length) return <span className="session-date-missing">Дата требует уточнения</span>;
+  return <>{dates.map((iso,i)=>{
+    const label=dateLabel.format(new Date(iso));
+    const sameMonth=dates[i+1]?.slice(0,7)===iso.slice(0,7);
+    return <Fragment key={iso}>{i>0 && ', '}<time dateTime={iso} aria-label={label}>{sameMonth ? Number(iso.slice(8)) : label}</time></Fragment>;
+  })}</>;
+}
 
 function SessionHeader({year,season,questions=false}:{year:number; season:string; questions?:boolean}) {
   const SeasonIcon = season==='winter' ? Snowflake : Sun;
@@ -56,8 +66,10 @@ export function SessionView({session, archive, group, groupLabel=group, today, a
     label,
     content:<section className="session-subjects">
       {categories.length===1 && <h2>{label}</h2>}
-      <ul aria-label={label}>{subjects.map(({name,graded})=><li key={name}>
-        <strong>{name}</strong>{graded && <small>Зачёт с оценкой</small>}
+      <ul aria-label={label}>{subjects.map(({name,graded,dates,retakes})=><li key={name}>
+        <strong>{name}</strong>
+        <div className="session-dates"><SubjectDates dates={dates}/>{graded && <small>Зачёт с оценкой</small>}</div>
+        {retakes?.length && <div className="session-dates"><SubjectDates dates={retakes}/> — пересдача коллоквиума</div>}
       </li>)}</ul>
     </section>,
   }));

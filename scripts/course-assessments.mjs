@@ -90,18 +90,32 @@ export async function collectAssessments({page,links,pdfjs,download,previous,gro
   const matches=(f,id)=>f.kind==='masterCredit' ? /^[56]/.test(id) : +id[0]===f.course;
   const files=assessmentFiles(links).filter(f=>Object.keys(groups).some(id=>matches(f,id)));
   if (!files.length || !year || season!=='winter') throw Error('Не найдены PDF зимней сессии.');
-  const key=createHash('sha256').update(JSON.stringify([2,files,Object.entries(groups).map(([id,g])=>[id,g.page,g.label,/^[56]/.test(id)?g.lessons?.map(l=>[l.title,l.detail]):null])])).digest('hex');
+  const key=createHash('sha256').update(JSON.stringify([3,files,Object.entries(groups).map(([id,g])=>[id,g.page,g.label,/^[56]/.test(id)?g.lessons?.map(l=>[l.title,l.detail]):null])])).digest('hex');
   const prior=previous?.session;
   const same=prior?.season===season && prior?.year===year;
   if (same && !previous.errors?.session && prior.assessmentKey===key && previous.checkedAt?.slice(0,10)===now().slice(0,10)) return prior;
-  const lists={}, exams={}, sources=[];
-  const add=({group,name,control,exam})=>{
+  const lists={}, exams={}, sources=[], bookings=new Map();
+  const add=({group,name,control,exam,dates,roomBookings})=>{
+    for(const slot of roomBookings || []) {
+      const {date,room,time,end}=slot;
+      if (date && room) bookings.set([date,room,time,end].join('|'),slot);
+    }
     if (!Object.hasOwn(groups,group) || !name) return;
     if (exam) (exams[group] ||= []).push(exam);
     const list=lists[group] ||= [];
-    const item=list.find(e=>e.name===name);
-    if (item) item.control=[...new Set([...item.control,...control])];
-    else list.push({name,control,short:'',lecturer:'',position:'',program:+group[0]>=5?'master':/^.[4][12]$/.test(group)?'fiit':'pmi'});
+    let item=list.find(e=>e.name===name);
+    if (!item) {
+      item={name,control:[],short:'',lecturer:'',position:'',program:+group[0]>=5?'master':/^.[4][12]$/.test(group)?'fiit':'pmi'};
+      list.push(item);
+    }
+    // A credit and an exam may share a subject, but never share their dates.
+    // The full timed exam grid is kept in exams[group] for the calendar.
+    for (const form of control) {
+      if (!item.control.includes(form)) item.control.push(form);
+      if (!dates?.length) continue;
+      const byForm=item.datesByControl ||= {};
+      byForm[form]=[...new Set([...(byForm[form] || []),...dates])].sort();
+    }
   };
   const failed=[];
   async function load(file) {
@@ -130,7 +144,7 @@ export async function collectAssessments({page,links,pdfjs,download,previous,gro
   if (groups['114']) for (const e of announcedCredits('114',year)) {
     if (e.commission || e.retake) continue;
     const name=e.subject==='БЖД'?'Безопасность жизнедеятельности':e.subject==='ЭВМ'?'Практикум на ЭВМ':e.subject;
-    add({group:'114',name,control:['зачёт']});
+    add({group:'114',name,control:['зачёт'],dates:[e.date]});
   }
-  return {title,season,year,sources,lists,exams,credits:{},assessmentKey:failed.length?undefined:key};
+  return {title,season,year,sources,lists,exams,credits:{},roomBookings:[...bookings.values()],assessmentKey:failed.length?undefined:key};
 }
