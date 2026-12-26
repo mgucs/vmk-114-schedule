@@ -34,7 +34,12 @@ vec4 ink(vec2 samplePx) {
   vec2 uv = clamp(samplePx / uSize, 0.0, 1.0) * vec2(1.0, .5);
   float tab = round((samplePx.x - uTabs.x) / uTabs.y);
   float proximity = abs((uCenter.x - uTabs.x) / uTabs.y - tab);
-  return mix(textureLod(uFront, uv + vec2(0.0, .5), 0.0), textureLod(uFront, uv, 0.0),
+  // At either end of smoothstep the second sample contributes nothing.
+  // This includes the entire release when the lens is over the target.
+  vec2 selected = uv + vec2(0.0, .5);
+  if (proximity <= .27) return textureLod(uFront, selected, 0.0);
+  if (proximity >= .73) return textureLod(uFront, uv, 0.0);
+  return mix(textureLod(uFront, selected, 0.0), textureLod(uFront, uv, 0.0),
              smoothstep(.27, .73, proximity));
 }
 vec4 tabSeen(vec2 p, vec2 h) {

@@ -12,8 +12,13 @@
     --glass-tab-selection:rgb(255 255 255 / .14);
   }
   &[data-scheme=light] { --glass-appearance:light; }
+  /* A desktop scrollbar changes the layout width when a long section
+     opens. Keep the dock anchored and the cached wallpaper at its original
+     size. On wide screens the 660px column also has room to stay centred. */
+  & .wallpaper { width:100vw; }
+  @media (min-width:700px) { & .shell { left:calc(50vw - 50%); } }
   & .shell>.tabs.dock {
-    width:min(360px,calc(100% - 32px)); height:auto; padding:0;
+    left:50vw; width:min(360px,calc(100vw - 32px)); height:auto; padding:0;
     background:none; box-shadow:none; overflow:visible; border:0;
     -webkit-backdrop-filter:none; backdrop-filter:none;
   }
@@ -30,7 +35,7 @@
   /* GlassTabBar ROW_IN / PILL_OVER. The pill overlaps each tab by 4px. */
   & vmk-glass-dock { width:100%; font-size:11px; padding:4px 8px; }
   & glass-tab { transition:none; }
-  & .shell>.tabs.dock { isolation:isolate; contain:layout style; }
+  & .shell>.tabs.dock { isolation:isolate; contain:layout style; will-change:transform; }
   &:not([data-glass=full]) vmk-glass-dock { --dock-blur:none; }
   /* Both weights stay mounted. The moving lens selects the glyph, so a
      section render can't swap SVG paths ahead of it. */

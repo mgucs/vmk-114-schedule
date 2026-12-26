@@ -106,14 +106,13 @@ function connect(host:ScheduleDock,choose:(key:string)=>void){
   let raf=0,last=0;
   function frame(now:number){
     raf=0;
-    const dt=Math.max(0,(now-last)/1000);
+    // Use GlassTabBar's engine clock (engine.ts, 2107a389). Mixing a
+    // pointer event's performance.now() with rAF timestamps can yield a
+    // zero-length first frame. A late paint must not skip the whole lift.
+    const dt=last ? Math.min(1/30,Math.max(0,(now-last)/1000)) : 1/60;
     last=now;
-    // The upstream flex solver estimates acceleration from successive
-    // positions. It discards a sample after 50ms. Integrate the *whole*
-    // display interval in 120 Hz substeps so that even a 30 Hz display
-    // sees the same compression and recoil. Submit just one GPU frame.
-    // After tab suspension let the analytical springs settle in one step.
-    const steps=dt>1 ? 1 : Math.max(1,Math.round(dt*120));
+    // Keep the 120 Hz flex solver and submit only the final sample.
+    const steps=Math.max(1,Math.round(dt*120));
     const interval=dt/steps;
     let f=motion.step(interval);
     for(let i=1;i<steps;i++)f=motion.step(interval);
@@ -124,7 +123,7 @@ function connect(host:ScheduleDock,choose:(key:string)=>void){
   function run(){
     if(raf)return;
     host.setAttribute('data-moving','');
-    last=performance.now();
+    last=0;
     raf=requestAnimationFrame(frame);
   }
   draw(motion.step(0));

@@ -65,28 +65,36 @@ export function dockLens(shadow:ShadowRoot){
   const pill=shadow.querySelector<HTMLElement>('[part=indicator]')!;
   let pillWidth=0,pillHeight=0;
   const strip=document.createElement('span');
-  strip.style.cssText='display:flex;position:absolute;inset:0;padding:inherit;z-index:1';
+  strip.style.cssText='display:flex;position:absolute;inset:0;padding:inherit;z-index:1;will-change:opacity';
   const slot=shadow.querySelector('slot')!;
   slot.replaceWith(strip);
   strip.append(slot);
 
   const canvas=document.createElement('canvas');
   canvas.setAttribute('aria-hidden','true');
-  canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none';
+  canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;opacity:0;will-change:opacity';
   let renderer:ReturnType<typeof tabProgram>,ready=false;
-  function rest(){
-    if(!canvas.parentNode)return;
-    canvas.remove();
-    strip.style.opacity='';
+  // Keep the WebGL layer attached across gestures. Creating a new
+  // compositing layer on press and retiring it on release hit both edges
+  // of the gesture, even when the program and texture were already warm.
+  let showing=false;
+  function showCanvas(on:boolean){
+    if(showing===on)return;
+    showing=on;
+    canvas.style.opacity=on?'1':'0';
+    strip.style.opacity=on?'0':'';
   }
   function refresh(){
-    rest();
+    showCanvas(false);
     ready=false;
     try{
       renderer??=tabProgram(canvas);
       ready=!!renderer && !!raster(bar,renderer);
       // Compile the actual draw path before the first press.
-      if(ready)renderer!.render(0,0,1,1,1,1,0,0);
+      if(ready){
+        if(!canvas.parentNode)shadow.append(canvas);
+        renderer!.render(0,0,1,1,1,1,0,0);
+      }
     }catch{
       // The kit's native magnification remains available without WebGL.
       renderer?.destroy();
@@ -100,7 +108,7 @@ export function dockLens(shadow:ShadowRoot){
   theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-scheme']});
   function lost(e:Event){
     e.preventDefault();
-    rest();
+    showCanvas(false);
     ready=false;
     renderer=undefined;
   }
@@ -123,9 +131,9 @@ export function dockLens(shadow:ShadowRoot){
     },
     draw(x:number,y:number,w:number,h:number,sx:number,sy:number,lift:number,size:number){
       if(!renderer || !ready)return false;
-      if(lift<.015){rest();return true;}
-      if(!renderer.render(x,y,w,h,sx,sy,lift,size)){rest();return false;}
-      if(!canvas.parentNode){shadow.append(canvas);strip.style.opacity='0';}
+      if(lift<.015){showCanvas(false);return true;}
+      if(!renderer.render(x,y,w,h,sx,sy,lift,size)){showCanvas(false);return false;}
+      showCanvas(true);
       return true;
     },
     destroy(){
@@ -135,7 +143,8 @@ export function dockLens(shadow:ShadowRoot){
       document.fonts.removeEventListener('loadingdone',refresh);
       theme.disconnect();
       resize.disconnect();
-      rest();
+      showCanvas(false);
+      canvas.remove();
       renderer?.destroy();
       strip.replaceWith(slot);
     }

@@ -51,6 +51,21 @@ try {
     await page.waitForFunction(sels=>sels.every(s=>document.querySelector('[data-dock-pane] '+s)),selectors);
     return page.evaluateHandle(sels=>sels.map(s=>document.querySelector('[data-dock-pane] '+s)),selectors);
   }
+  async function checkRest(){
+    await page.waitForFunction(()=>{
+      const bar=document.querySelector('vmk-glass-dock');
+      return !bar.hasAttribute('data-moving') && bar.shadowRoot.querySelector('canvas')?.style.opacity==='0';
+    });
+    assert.equal(await page.locator('.shell canvas').count(),1);
+    assert(await bar.evaluate(el=>el.layer===el.shadowRoot.querySelector('canvas') &&
+      !el.shadowRoot.querySelector('slot').parentElement.style.opacity));
+  }
+  async function rememberLayer(){
+    await bar.locator('canvas').waitFor({state:'attached'});
+    await bar.evaluate(el=>{el.layer=el.shadowRoot.querySelector('canvas');});
+    await checkRest();
+  }
+  await rememberLayer();
   let built=await capturePages();
   async function checkPanel(name){
     await page.locator('[data-dock-pane="'+name+'"]:not([inert])').waitFor();
@@ -63,6 +78,16 @@ try {
     const lens=el.shadowRoot.querySelector('[part=lens]');
     const center=node=>{const r=node.getBoundingClientRect();return r.left+r.width/2;};
     const from=center(el.firstElementChild), to=center(el.lastElementChild);
+    // Sample the transforms actually submitted, including the first one.
+    // Even on a late frame the spring must not skip a whole intervening tab.
+    el.steps=[];
+    let prior=new DOMMatrix(lens.style.transform).m41;
+    el.motionObserver=new MutationObserver(()=>{
+      const x=new DOMMatrix(lens.style.transform).m41;
+      el.steps.push((x-prior)/(to-from));
+      prior=x;
+    });
+    el.motionObserver.observe(lens,{attributeFilter:['style']});
     // Opening a section must not flash the destination and jump back.
     el.highlights=[];
     el.observer=new MutationObserver(records=>{
@@ -85,6 +110,9 @@ try {
   await bar.locator('glass-tab[value=session][data-current]').waitFor();
   assert.deepEqual(await bar.evaluate(el=>{el.observer.disconnect();return el.highlights;}),['calendar','session']);
   await checkInset('right');
+  const steps=await bar.evaluate(el=>{el.motionObserver.disconnect();return el.steps;});
+  assert(steps[0]>0 && steps[0]<.07,'the first frame starts moving without jumping');
+  assert(Math.max(...steps.map(Math.abs))<.25,'the travelling lens never skips a quarter of the dock');
   await checkPanel('session');
   // Return before React has committed the first destination. A stale
   // transition must not win when its section finishes rendering.
@@ -93,16 +121,15 @@ try {
   });
   await page.waitForFunction(()=>{
     const bar=document.querySelector('.dock vmk-glass-dock');
-    return !bar.shadowRoot.querySelector('canvas') &&
+    return bar.shadowRoot.querySelector('canvas')?.style.opacity==='0' &&
       bar.querySelector('[data-current]')?.getAttribute('value')==='session';
   });
   await page.getByRole('heading',{name:'Сессия',exact:true}).first().waitFor();
   await dock.getByRole('tab',{name:'Расписание'}).tap();
   await page.locator('.pager > .current article.lesson .lesson-time').first().waitFor();
   await checkInset('left');
-  await bar.locator('canvas').waitFor({state:'detached'});
+  await checkRest();
   await checkPanel('schedule');
-  assert.equal(await page.locator('.shell canvas').count(),0);
   assert.equal(await page.locator('.week-strip .current .day-button strong').count(),7);
   assert.equal(await dock.locator('vmk-glass-dock [part=lens]').count(),1);
   // Reproduce Safari stopping partway between two dates, with an
@@ -126,6 +153,7 @@ try {
   await page.locator('.pager>.current .lesson').first().waitFor();
   await built.dispose();
   await page.reload();
+  await rememberLayer();
   built=await capturePages();
   const source=await dock.getByRole('tab',{name:'Расписание'}).boundingBox();
   const target=await dock.getByRole('tab',{name:'Календарь'}).boundingBox();
@@ -142,18 +170,18 @@ try {
     const lens=document.querySelector('.dock vmk-glass-dock')?.shadowRoot?.querySelector('[part=lens]')?.getBoundingClientRect();
     return lens && lens.height>height && Math.abs(lens.x+lens.width/2-x)<12;
   },{height:source.height,x:target.x+target.width/2});
-  // Only the bar gets a temporary high-resolution WebGL foreground.
+  // The same high-resolution foreground is visible only during motion.
   assert(await bar.evaluate(el=>{
     const root=el.shadowRoot, canvas=root.querySelector('canvas');
     const gl=canvas?.getContext('webgl2')??canvas?.getContext('webgl');
-    return gl && gl.getError()===gl.NO_ERROR && canvas.width>=2*el.offsetWidth &&
+    return canvas===el.layer && canvas.style.opacity==='1' && gl && gl.getError()===gl.NO_ERROR && canvas.width>=2*el.offsetWidth &&
       canvas.offsetHeight===el.offsetHeight && canvas.getAttribute('aria-hidden')==='true' &&
       root.querySelector('slot').parentElement.style.opacity==='0';
   }));
   await page.mouse.up();
   await page.locator('.term-pager .current .term-cal').waitFor();
   await checkPanel('calendar');
-  await bar.locator('canvas').waitFor({state:'detached'});
+  await checkRest();
   assert(await bar.evaluate(el=>!el.shadowRoot.querySelector('slot').parentElement.style.opacity));
   assert(await page.locator('.term-pager .slide[inert] .term-cal').evaluateAll(cards=>
     cards.length>0 && cards.every(card=>card.offsetHeight>200)), 'adjacent months remain drawn during a swipe');
