@@ -38,12 +38,14 @@ function Stats({table, term, group, today, clock, streams}:{table:Table; term:Te
   const first = dates[0], last = dates.at(-1)!;
 
   const controls = <div className="stats-controls">
-    <div className="segmented" role="group" aria-label="Период">
+    {kit?<kit.GlassTabs aria-label="Период" value={span} onValueChange={setSpan}
+      options={[{value:'week',label:'Неделя'},{value:'term',label:'Семестр'}]}/>:<div className="segmented" role="group" aria-label="Период">
       <button aria-pressed={span==='week'} onClick={()=>setSpan('week')}>Неделя</button><button aria-pressed={span==='term'} onClick={()=>setSpan('term')}>Семестр</button>
-    </div>
-    <div className="segmented" role="group" aria-label="Что показать">
+    </div>}
+    {kit?<kit.GlassTabs aria-label="Что показать" value={mode} onValueChange={setMode}
+      options={[{value:'group',label:'Группа'},{value:'all',label:'Все группы'}]}/>:<div className="segmented" role="group" aria-label="Что показать">
       <button aria-pressed={mode==='group'} onClick={()=>setMode('group')}>Группа</button><button aria-pressed={mode==='all'} onClick={()=>setMode('all')}>Все группы</button>
-    </div>
+    </div>}
     {span==='week' && <div className="stats-week">
       <button aria-label="Предыдущая неделя" onClick={()=>setWeek(plus(week, -7))}><ChevronLeft size={16}/></button>
       <span>{short(first)} – {short(last)}{first<=today && today<=plus(last,1) ? ' · эта неделя' : ''}</span>

@@ -56,7 +56,7 @@ try {
       const bar=document.querySelector('vmk-glass-dock');
       return !bar.hasAttribute('data-moving') && bar.shadowRoot.querySelector('canvas')?.style.opacity==='0';
     });
-    assert.equal(await page.locator('.shell canvas').count(),1);
+    assert.equal(await bar.locator('canvas').count(),1);
     assert(await bar.evaluate(el=>el.layer===el.shadowRoot.querySelector('canvas') &&
       !el.shadowRoot.querySelector('slot').parentElement.style.opacity));
   }
@@ -134,9 +134,9 @@ try {
   assert.equal(await dock.locator('vmk-glass-dock [part=lens]').count(),1);
   // A short tap with a little finger jitter must keep the original clock.
   // Starting another animation at pointerup can repeat the last pressed frame.
-  const tap=await bar.evaluate(async el=>{
+  const jitterTap=control=>control.evaluate(async el=>{
     const lens=el.shadowRoot.querySelector('[part=lens]');
-    const box=el.getBoundingClientRect();
+    const box=el.querySelectorAll('[role=tab]')[1].getBoundingClientRect();
     const fire=(type,dx=0)=>el.dispatchEvent(new PointerEvent(type,{
       bubbles:true,clientX:box.left+box.width/2+dx,clientY:box.top+box.height/2,
       button:0,pointerType:'touch',pointerId:45
@@ -154,6 +154,7 @@ try {
     return {from,to:el.value,gap:Math.abs(center()-x),same:clock===lens.getAnimations()[0],
       continued:clock.startTime===start && clock.currentTime>=time};
   });
+  const tap=await jitterTap(bar);
   assert.equal(tap.from,'schedule');
   assert.equal(tap.to,'calendar');
   assert(tap.same && tap.continued && tap.gap<.5,'continuous tap '+JSON.stringify(tap));
@@ -177,10 +178,57 @@ try {
   });
   await interrupted.evaluate(el=>el.remove());
   const view=page.getByRole('tablist',{name:'Вид расписания'});
+  const day=view.getByRole('tab',{name:'День',exact:true});
+  const viewAtRest=()=>page.locator('.dayhead vmk-glass-segmented:not([data-moving])').waitFor();
+  await viewAtRest();
+  // Only the switch may flex. Its parent also lays out the day heading
+  // and date, which must stay put for the entire press.
+  const heading=page.locator('.dayhead');
+  const before=await heading.boundingBox();
+  const dayBox=await day.boundingBox();
+  await page.mouse.move(dayBox.x+dayBox.width/2,dayBox.y+dayBox.height/2);
+  await page.mouse.down();
+  await page.waitForFunction(()=>{
+    const el=document.querySelector('.dayhead vmk-glass-segmented');
+    const track=el.getBoundingClientRect();
+    const lens=el.shadowRoot.querySelector('[part=lens]').getBoundingClientRect();
+    return lens.top<track.top-1 && lens.bottom>track.bottom+1 && lens.left<track.left-1 &&
+      el.shadowRoot.querySelector('canvas')?.style.opacity==='1';
+  });
+  const held=await heading.boundingBox();
+  assert(Object.keys(before).every(k=>Math.abs(before[k]-held[k])<.5),'holding the lens moved the day heading');
+  await page.mouse.up();
+  await viewAtRest();
+  const weekTap=await jitterTap(view);
+  assert.equal(weekTap.from,'day');
+  assert.equal(weekTap.to,'week');
+  assert(weekTap.same && weekTap.continued && weekTap.gap<.5,'continuous week tap '+JSON.stringify(weekTap));
+  await view.getByRole('tab',{name:'Неделя',selected:true}).waitFor();
+  await page.locator('.pager>.current .week-day').first().waitFor();
+  await viewAtRest();
+  await day.tap();
+  await view.getByRole('tab',{name:'День',selected:true}).waitFor();
+  await page.locator('.pager>.current .lesson').first().waitFor();
+  await viewAtRest();
   await view.getByRole('tab',{name:'День'}).press('ArrowRight');
   await page.locator('.pager>.current .week-day').first().waitFor();
   await view.getByRole('tab',{name:'День'}).tap();
   await page.locator('.pager>.current .lesson').first().waitFor();
+  // The six-way picker must reach its last slot with the same geometry
+  // used for hit testing, the visual highlight and the resting indicator.
+  await page.getByRole('button',{name:'Поиск по всем группам'}).tap();
+  const days=page.getByRole('tablist',{name:'День недели'});
+  await days.getByRole('tab',{name:'Пн',selected:true}).waitFor();
+  assert.equal(await days.getByRole('tab').count(),6);
+  await days.getByRole('tab',{name:'Сб',exact:true}).tap();
+  await days.getByRole('tab',{name:'Сб',selected:true}).waitFor();
+  await page.locator('.search-dialog vmk-glass-segmented:not([data-moving]) glass-segment[data-current][value="5"]').waitFor();
+  assert(await days.evaluate(el=>{
+    const center=node=>{const r=node.getBoundingClientRect();return r.left+r.width/2;};
+    return Math.abs(center(el.shadowRoot.querySelector('[part=indicator]'))-center(el.querySelector('[aria-selected=true]')))<1;
+  }),'the indicator lands on Saturday');
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({state:'hidden'});
   await built.dispose();
   await page.reload();
   await rememberLayer();
@@ -258,7 +306,7 @@ try {
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.getByRole('button',{name:'Оформление',exact:true}).tap();
   await page.locator('.settings-sheet glass-slider').waitFor();
-  const scheme=await page.locator('.settings-sheet glass-segmented').boundingBox();
+  const scheme=await page.locator('.settings-sheet vmk-glass-segmented').boundingBox();
   assert(Math.abs(scheme.x*2+scheme.width-page.viewportSize().width)<2,'scheme switch is centered');
   assert.equal(await page.getByRole('option',{name:'Liquid Glass',exact:true}).count(),0);
   await page.getByRole('option',{name:'Карточки',exact:true}).click();
@@ -271,7 +319,7 @@ try {
   assert.equal(await dock.getByRole('button').count(),3);
   assert.equal(await dock.locator('button[data-on]').innerText(),'Сессия');
   assert.equal(await page.locator('[data-glass-host] canvas').count(),0);
-  assert.equal(await page.locator('vmk-glass-dock,glass-segmented').count(),0);
+  assert.equal(await page.locator('vmk-glass-dock,vmk-glass-segmented').count(),0);
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--glass-accent')),'');
   assert.equal(await page.locator('html[data-glass-controls]').count(),0);
   assert.deepEqual(errors,[]);

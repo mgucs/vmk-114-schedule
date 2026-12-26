@@ -43,7 +43,7 @@
   &[data-scheme=light] [data-dock-pane] { --c-shadow:inset 0 0 0 1px rgb(255 255 255 / .65); }
   & [data-dock-pane=session][data-enter=right].pane { animation:pane-from-right .28s var(--glide) backwards; }
   & [data-dock-pane=session][data-enter=left].pane { animation:pane-from-left .28s var(--glide) backwards; }
-  & :is(vmk-glass-dock,glass-tab,glass-segmented,glass-segment,glass-slider,glass-switch) { touch-action:none; }
+  & :is(vmk-glass-dock,glass-tab,vmk-glass-segmented,glass-segment,glass-slider,glass-switch) { touch-action:none; }
   /* GlassTabBar ROW_IN / PILL_OVER. The pill overlaps each tab by 4px. */
   & vmk-glass-dock { width:100%; font-size:11px; padding:4px 8px; }
   & glass-tab { transition:none; }
@@ -59,14 +59,17 @@
   & .shell>.tabs.dock:has(vmk-glass-dock[data-glass-engine=css]) {
     background:color-mix(in srgb,var(--background) 65%,transparent);
   }
-  & vmk-glass-dock, & glass-segmented { contain:layout; }
-  & glass-segmented { padding:2px; width:100%; min-width:0; font-size:13px; }
+  & vmk-glass-dock, & vmk-glass-segmented { contain:layout; }
+  & vmk-glass-segmented { padding:2px; width:100%; min-width:0; font-size:13px; }
   & glass-segment { padding-inline:5px; }
-  & .settings-sheet > glass-segmented { width:calc(100% - 36px); }
-  & glass-segmented[data-size=sm] { width:138px; --glass-segmented-height:34px; }
-  & .dayhead:has(glass-segmented) { height:auto; min-height:62px; gap:2px 6px; }
-  & .dayhead:has(glass-segmented) h1 { grid-area:1/1; font-size:clamp(23px,7vw,31px); }
-  & .dayhead glass-segmented { grid-area:1/2/2/-1; justify-self:end; }
+  & vmk-glass-segmented .dock-label { white-space:nowrap; }
+  & .stats-controls vmk-glass-segmented { flex:1 1 190px; }
+  & vmk-glass-segmented[data-moving] { z-index:1; }
+  & .settings-sheet > vmk-glass-segmented { width:calc(100% - 36px); }
+  & vmk-glass-segmented[data-size=sm] { width:138px; --glass-segmented-height:34px; }
+  & .dayhead:has(vmk-glass-segmented) { height:auto; min-height:62px; gap:2px 6px; }
+  & .dayhead:has(vmk-glass-segmented) h1 { grid-area:1/1; font-size:clamp(23px,7vw,31px); }
+  & .dayhead vmk-glass-segmented { grid-area:1/2/2/-1; justify-self:end; }
   & .dayhead .dayhead-back { grid-area:2/3; justify-self:end; height:26px; }
   & .dayhead .dayhead-back:not([data-on]) { display:none; }
   & .dayhead p { margin:0; height:auto; white-space:normal; }
@@ -88,9 +91,9 @@
   &[data-peek=slider] .settings-sheet { -webkit-backdrop-filter:none!important; backdrop-filter:none!important; }
 
   @media (max-width:365px) {
-    & .dayhead:has(glass-segmented) h1 { font-size:21px; }
-    & glass-segmented { font-size:12px; }
-    & glass-segmented[data-size=sm] { width:121px; }
+    & .dayhead:has(vmk-glass-segmented) h1 { font-size:21px; }
+    & vmk-glass-segmented { font-size:12px; }
+    & vmk-glass-segmented[data-size=sm] { width:121px; }
     & vmk-glass-dock { font-size:10px; }
   }
 }

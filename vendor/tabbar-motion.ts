@@ -211,7 +211,7 @@ export type TabBarFrame = {
   moving: boolean
 }
 
-export function createTabBarMotion(size: TabBarSize, selected: number) {
+export function createTabBarMotion(size: TabBarSize, selected: number, layout = { inset: 4, lift: TAB_BAR.lift }) {
   let at = size
   let index = selected
   const centre = (i: number) => at.slots[i]?.x ?? at.w / 2
@@ -365,7 +365,7 @@ export function createTabBarMotion(size: TabBarSize, selected: number) {
       }
       raisedFor += dt
       if (lowering && raisedFor >= TAB_BAR.hang) raised = lowering = false
-      const c = step(lift, raised ? 1 : 0, TAB_BAR.rise, dt, TAB_BAR.lift)
+      const c = step(lift, raised ? 1 : 0, TAB_BAR.rise, dt, layout.lift)
       const d = step(clear, raised ? 1 : 0, raised ? TAB_BAR.rise : TAB_BAR.fade, dt, 2)
       const by = hold ? weight.hold : weight.release
       const e = step(grow, to.grow, by, dt, at.w)
@@ -375,11 +375,11 @@ export function createTabBarMotion(size: TabBarSize, selected: number) {
       const sx = Math.max(0.01, grow.x + strain.x)
       const sy = Math.max(0.01, grow.x - strain.x)
       // (On until the lens has its own shape back: let go of sooner, it would snap to it.)
-      if (raised || c || d || bending) bending = flex.step(dt, at.w / 2 + pullX.x * sx + (x.x - at.w / 2) * sx, wide + (raised ? TAB_BAR.lift : 0), at.h - 8 + (raised ? TAB_BAR.lift : 0))
+      if (raised || c || d || bending) bending = flex.step(dt, at.w / 2 + pullX.x * sx + (x.x - at.w / 2) * sx, wide + (raised ? layout.lift : 0), at.h - 2 * layout.inset + (raised ? layout.lift : 0))
       else flex.reset()
       return {
         bar: { x: pullX.x * sx, y: pullY.x * sy, sx, sy },
-        lens: { x: x.x + flex.drift.x * flex.width.x, w: (w.x + TAB_BAR.lift * lift.x) * flex.width.x, grow: TAB_BAR.lift * lift.x, sy: flex.height.x },
+        lens: { x: x.x + flex.drift.x * flex.width.x, w: (w.x + layout.lift * lift.x) * flex.width.x, grow: layout.lift * lift.x, sy: flex.height.x },
         up: clamp(clear.x),
         size: lift.x,
         moving: a || b || c || d || e || f || g || h || bending || arriving || lowering,

@@ -1,5 +1,5 @@
 import {define, tapSlop, GlassElement, GlassSurface, onAppearanceChange, resolveAppearance} from 'glassy-liquid';
-import {GlassTabBarElement} from 'glassy-liquid/components/selector';
+import {GlassSegmentedElement, GlassTabBarElement} from 'glassy-liquid/components/selector';
 import {createTabBarMotion, TAB_BAR, type TabBarFrame} from '@/vendor/tabbar-motion';
 import {dockLens} from './dock-lens';
 
@@ -7,7 +7,10 @@ import {dockLens} from './dock-lens';
 // 2107a389, MIT). Keep the site's glassy-liquid material, label slots and
 // highlight (MIT, public/glass-controls-LICENSE.txt). Only one motion model
 // drives the whole bar, both axes of the lens and its optical layer.
-const ROW_IN=8, OVER=4;
+// GlassTabBar overlaps its neighbours. GlassSegmented uses a smaller
+// inset and lifts 6px on each side so short labels stay inside their cells.
+const dock={item:'glass-tab',pad:8,overlap:4,inset:4,lift:TAB_BAR.lift};
+const segments={item:'glass-segment',pad:2,overlap:0,inset:2,lift:12};
 class ScheduleDock extends GlassElement {
   static glassDefaults={...GlassTabBarElement.glassDefaults,engine:'css',material:'regular',shadow:'var(--g-drop)'} as const;
   static styles=GlassTabBarElement.styles;
@@ -30,31 +33,45 @@ class ScheduleDock extends GlassElement {
     this.driver=undefined;
   }
 }
+class ScheduleSegments extends ScheduleDock {
+  static hasGlass=false;
+  static styles=GlassSegmentedElement.styles;
+  protected render(){
+    return '<span class="track" part="track"></span>'+super.render();
+  }
+}
 define('vmk-glass-dock',ScheduleDock);
+define('vmk-glass-segmented',ScheduleSegments);
 
 function connect(host:ScheduleDock,choose:(key:string)=>void){
-  const rail=host.parentElement!;
-  const tabs=Array.from(host.querySelectorAll<HTMLElement>('glass-tab'));
+  const compact=host instanceof ScheduleSegments;
+  const layout=compact?segments:dock;
+  const {item,pad,overlap,inset,lift}=layout;
+  // Only the bottom bar owns its parent. In a dialog the track is the
+  // segmented control itself, so flexing it leaves the dialog stationary.
+  const rail=compact?host:host.parentElement!;
+  const tabs=Array.from(host.querySelectorAll<HTMLElement>(item));
   const keys=tabs.map(tab=>tab.getAttribute('value')!);
   const lens=host.shadow.querySelector<HTMLElement>('[part=lens]')!;
   const pill=host.shadow.querySelector<HTMLElement>('[part=indicator]')!;
-  const optics=dockLens(host.shadow);
+  const optics=dockLens(host.shadow,compact);
   const appearance=()=>{host.dataset.appearance=resolveAppearance(host);};
   appearance();
   const unwatch=onAppearanceChange(appearance);
   const geometry=()=>{
-    const w=host.offsetWidth,h=host.offsetHeight;
-    const column=(w-2*ROW_IN)/tabs.length;
-    return {w,h,slots:tabs.map((_,i)=>({x:ROW_IN+column*(i+.5),w:column+2*OVER}))};
+    // An inert pane can have no layout until it is revealed.
+    const w=Math.max(host.offsetWidth,2*pad+1),h=Math.max(host.offsetHeight,2*inset+1);
+    const column=(w-2*pad)/tabs.length;
+    return {w,h,slots:tabs.map((_,i)=>({x:pad+column*(i+.5),w:column+2*overlap}))};
   };
   let size=geometry();
-  const motion=createTabBarMotion(size,Math.max(0,keys.indexOf(host.value??'')));
+  const motion=createTabBarMotion(size,Math.max(0,keys.indexOf(host.value??'')),layout);
   let lw=0,lh=0;
   function fit(){
-    const width=size.slots[0].w,height=size.h-2*OVER;
+    const width=size.slots[0].w,height=size.h-2*inset;
     optics.fit(width,height);
-    lw=width+TAB_BAR.lift;
-    lh=height+TAB_BAR.lift;
+    lw=width+lift;
+    lh=height+lift;
     Object.assign(lens.style,{width:lw+'px',height:lh+'px',borderRadius:lh/2+'px'});
   }
   fit();
@@ -77,7 +94,7 @@ function connect(host:ScheduleDock,choose:(key:string)=>void){
   let lastFrame:TabBarFrame|null=null;
   function pose(f:TabBarFrame){
     const {bar,lens:shape,up}=f;
-    const x=shape.x,y=size.h/2,w=shape.w,h=(size.h-2*OVER+shape.grow)*shape.sy;
+    const x=shape.x,y=size.h/2,w=shape.w,h=(size.h-2*inset+shape.grow)*shape.sy;
     const sx=w/lw,sy=h/lh;
     return {
       rail:'translate3d('+bar.x+'px,'+bar.y+'px,0) scale('+bar.sx+','+bar.sy+')',
@@ -95,9 +112,10 @@ function connect(host:ScheduleDock,choose:(key:string)=>void){
     pill.style.opacity=String(1-f.up);
     paintInk(f);
   }
+  let magnifying=false;
   function paintInk(f:TabBarFrame){
     const {lens:shape,up}=f;
-    const {x,w}=shape,y=size.h/2,sx=w/lw,sy=(size.h-2*OVER+shape.grow)*shape.sy/lh;
+    const {x,w}=shape,y=size.h/2,sx=w/lw,sy=(size.h-2*inset+shape.grow)*shape.sy/lh;
     let active=motion.selected;
     // The animation starts on the previous resting frame. Its ink must
     // follow the actual lens position even after selection has changed.
@@ -111,11 +129,13 @@ function connect(host:ScheduleDock,choose:(key:string)=>void){
     const prev=lastFrame;
     const unchanged=prev && prev.up===up && prev.size===f.size &&
       prev.lens.x===x && prev.lens.w===w && prev.lens.sy===shape.sy;
-    if(!unchanged && !optics.draw(x,y,lw,lh,sx,sy,up,f.size)){
-      tabs.forEach((tab,i)=>{
+    if(!unchanged){
+      const fallback=!optics.draw(x,y,lw,lh,sx,sy,up,f.size) && up>0;
+      if(magnifying || fallback)tabs.forEach((tab,i)=>{
         const weight=Math.max(0,1-Math.abs(size.slots[i].x-x)/(w/2));
-        tab.style.scale=up?String(1+weight*TAB_BAR.magnify*f.size):'';
+        tab.style.scale=fallback?String(1+weight*TAB_BAR.magnify*f.size):'';
       });
+      magnifying=fallback;
     }
     lastFrame=f;
   }
@@ -290,7 +310,10 @@ function connect(host:ScheduleDock,choose:(key:string)=>void){
     const box=host.getBoundingClientRect();
     left=box.left+box.width/2-(lastFrame?.bar.x??0)-size.w/2;
     top=box.top+box.height/2-(lastFrame?.bar.y??0)-size.h/2;
-    if(!motion.press(local(e))){if(wasMoving)run();return;}
+    const point=local(e);
+    // Include the outer padding in the first and last hit targets.
+    if(compact)point.x=Math.max(pad,Math.min(size.w-pad-.5,point.x));
+    if(!motion.press(point)){if(wasMoving)run();return;}
     finger=e.pointerId;
     window.addEventListener('pointermove',move,{passive:true});
     window.addEventListener('pointerup',up);
@@ -323,7 +346,7 @@ function connect(host:ScheduleDock,choose:(key:string)=>void){
   }
   function click(e:MouseEvent){
     if(e.detail!==0 || motion.held)return;
-    const i=tabs.indexOf((e.target as Element).closest('glass-tab') as HTMLElement);
+    const i=tabs.indexOf((e.target as Element).closest(item) as HTMLElement);
     if(i>=0){select(keys[i]);commit(i);}
   }
   host.addEventListener('pointerdown',down);

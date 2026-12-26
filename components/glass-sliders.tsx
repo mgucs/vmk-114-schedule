@@ -1,6 +1,6 @@
 import {createElement} from 'react';
 import {springs} from 'glassy-liquid';
-import {GlassTab,GlassSegmented,GlassSegment,GlassSwitch} from 'glassy-liquid/react';
+import {GlassTab,GlassSegment,GlassSwitch} from 'glassy-liquid/react';
 import {CalendarDotsIcon} from '@phosphor-icons/react/dist/csr/CalendarDots';
 import {ClockIcon} from '@phosphor-icons/react/dist/csr/Clock';
 import {GraduationCapIcon} from '@phosphor-icons/react/dist/csr/GraduationCap';
@@ -27,24 +27,19 @@ function hold(e:TouchEvent){
 }
 function bindSelector(el:HTMLElement|null){
   el?.addEventListener('touchstart',hold,{passive:false});
-}
-
-// Release once the kit has applied the slotted tabs' values.
-function bindDock(el:HTMLElement|null){
-  bindSelector(el);
   el?.removeAttribute('defer-hydration');
 }
 
 export function GlassTabs<T extends string>({options,value,onValueChange,navigation,size,panelId,'aria-label':label}:TabsProps<T>) {
   const select=(key:string)=>{
     const item=options.find(o=>o.value===key);
-    // A second dock gesture can return to this render's value while
-    // React still has the first one queued. The dock checks its live value.
-    if(item && (navigation || item.value!==value))onValueChange(item.value);
+    // The element compares its live value. A rapid return can precede
+    // React committing the intermediate choice.
+    if(item)onValueChange(item.value);
   };
   if(navigation)return <nav className="tabs dock glass-controls" aria-label={label}>
     {createElement('vmk-glass-dock',{
-      'aria-label':label,role:'tablist',value,'defer-hydration':'',ref:bindDock,
+      'aria-label':label,role:'tablist',value,'defer-hydration':'',ref:bindSelector,
       onchoice:(event:CustomEvent<string>)=>select(event.detail)
     },options.map(item=>{
       const Icon=icons[item.value as keyof typeof icons];
@@ -54,10 +49,15 @@ export function GlassTabs<T extends string>({options,value,onValueChange,navigat
       </GlassTab>;
     }))}
   </nav>;
-  const control=<GlassSegmented defer-hydration="" ref={bindSelector} aria-label={label} data-size={size} value={value} onValueChange={select}>
-    {options.map((item,i)=><GlassSegment key={item.value} value={item.value} onClick={e=>{if(e.detail===0)select(item.value);}}
-      id={panelId?panelId+'-tab-'+i:undefined} aria-controls={panelId?panelId+'-panel-'+i:undefined}>{item.label}</GlassSegment>)}
-  </GlassSegmented>;
+  // Rebuild measurements when the choices themselves change (e.g. courses).
+  // Changing the active value must keep the same lens and animation alive.
+  const control=createElement('vmk-glass-segmented',{
+    key:JSON.stringify(options),'aria-label':label,role:'tablist',value,'data-size':size,
+    'defer-hydration':'',ref:bindSelector,onchoice:(event:CustomEvent<string>)=>select(event.detail)
+  },options.map((item,i)=><GlassSegment key={item.value} role="tab" value={item.value} aria-label={item.label}
+    id={panelId?panelId+'-tab-'+i:undefined} aria-controls={panelId?panelId+'-panel-'+i:undefined}>
+    <span className="dock-label">{item.label}</span>
+  </GlassSegment>));
   return panelId?<div className="session-controls">{control}</div>:control;
 }
 

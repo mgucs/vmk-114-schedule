@@ -30,7 +30,14 @@ try {
     await bar.getByRole('tab',{name:label,selected:true}).waitFor();
     await page.getByRole('tabpanel',{name:label}).waitFor();
     assert.equal(await panel.count(),1);
-    await page.waitForFunction(()=>document.querySelector('.session-pager')?.getAnimations({subtree:true}).every(a=>a.playState!=='running'));
+    // The entire session pane slides in on the first visit. Its transform
+    // also affects the panel's bounding box during that transition.
+    await page.waitForFunction(()=>{
+      const pager=document.querySelector('.session-pager');
+      const pane=pager?.closest('[data-dock-pane]');
+      return pager && [...(pane?.getAnimations()??[]),...pager.getAnimations({subtree:true})]
+        .every(a=>a.playState!=='running');
+    });
     const rect=await panel.boundingBox();
     assert(Math.abs(2*rect.x+rect.width-page.viewportSize().width)<2,'selected page aligned');
     assert(Math.abs(rect.height-(await page.locator('.session-window').boundingBox()).height)<2,'no extra space');
@@ -85,7 +92,7 @@ try {
   // A tab highlights as soon as the lens crosses its midpoint. Allow the
   // spring to catch up with the held finger before checking its left edge.
   await page.waitForFunction(edge=>{
-    const lens=document.querySelector('.session-controls glass-segmented')?.shadowRoot?.querySelector('[part=lens]');
+    const lens=document.querySelector('.session-controls vmk-glass-segmented')?.shadowRoot?.querySelector('[part=lens]');
     return lens && lens.getBoundingClientRect().x>edge;
   },pos.x+pos.width*.55);
   await touch('touchCancel');
