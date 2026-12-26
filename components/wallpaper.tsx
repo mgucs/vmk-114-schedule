@@ -34,11 +34,18 @@ function cacheWallpaper(wall:HTMLDivElement){
     if(picture.src!==url)picture.src=url;
     await picture.decode();
     if(id!==revision)return;
-    const ratio=Math.min(2,window.devicePixelRatio || 1);
+    // Keep the new photos sharp on high-density phones without painting
+    // beyond the cover crop, the display resolution or four megapixels.
+    const detailed=root.dataset.theme==='winter-evening' && root.dataset.glass!=='lite'
+      && (root.dataset.winterView==='lights' || root.dataset.winterView==='haze');
+    const limit=detailed? Math.min(3,picture.naturalWidth/width,picture.naturalHeight/height,
+      Math.sqrt(4_000_000/(width*height))) : 2;
+    const ratio=Math.min(limit,window.devicePixelRatio || 1);
     c.width=Math.round(width*ratio);
     c.height=Math.round(height*ratio);
     const ctx=c.getContext('2d',{alpha:false});
     if(!ctx)return;
+    if(detailed)ctx.imageSmoothingQuality='high';
     const style=getComputedStyle(wall);
     const sky=style.backgroundColor,light=style.getPropertyValue('--lecture').trim();
     if(!CSS.supports('color',light))return;
@@ -54,14 +61,16 @@ function cacheWallpaper(wall:HTMLDivElement){
     const skyClear=clear(sky),lightClear=clear(light);
     const w=c.width,h=c.height;
     const view=getComputedStyle(campus);
-    const cover=Math.max(w/picture.naturalWidth,h/picture.naturalHeight);
+    // Mirror the photo box and both cover offsets, including off-centre subjects.
+    const left=campus.offsetLeft*w/width,boxWidth=campus.offsetWidth*w/width;
+    const cover=Math.max(boxWidth/picture.naturalWidth,h/picture.naturalHeight);
     const iw=picture.naturalWidth*cover,ih=picture.naturalHeight*cover;
-    const y=parseFloat(view.backgroundPositionY)/100;
+    const x=parseFloat(view.backgroundPositionX)/100,y=parseFloat(view.backgroundPositionY)/100;
     const saturation=Number(view.filter.match(/^saturate\((.+)\)$/)?.[1]??1);
     // Safari versions without Canvas filters get the same CSS saturation
     // matrix applied once on the pre-sized image.
     if('filter' in ctx)ctx.filter=view.filter;
-    ctx.drawImage(picture,(w-iw)/2,(h-ih)*y,iw,ih);
+    ctx.drawImage(picture,left+(boxWidth-iw)*x,(h-ih)*y,iw,ih);
     if('filter' in ctx)ctx.filter='none';
     if(ctx.filter===undefined && saturation!==1){
       const pixels=ctx.getImageData(0,0,w,h),d=pixels.data;
@@ -78,7 +87,7 @@ function cacheWallpaper(wall:HTMLDivElement){
     fog.addColorStop(0,sky);
     fog.addColorStop(.32,style.getPropertyValue('--wp-wash').trim());
     fog.addColorStop(.65,skyClear);
-    fog.addColorStop(1,sky);
+    fog.addColorStop(1,style.getPropertyValue('--wp-foot').trim());
     ctx.globalAlpha=Number(getComputedStyle(atmosphere).opacity);
     ctx.fillStyle=fog;
     ctx.fillRect(0,0,w,h);

@@ -44,9 +44,9 @@
    toolbar retracts. Fog quiets the photograph without a costly animated blur. */
 html[data-style=glass] { background:var(--background); }
 [data-style=glass] body { background:transparent; }
-[data-style=glass] .wallpaper { display:block; position:fixed; inset:0; height:100vh; height:100lvh; z-index:-1; pointer-events:none; overflow:hidden; background:var(--background); }
+[data-style=glass] .wallpaper { --wp-foot:color-mix(in srgb,var(--background) 32%,transparent); display:block; position:fixed; inset:0; height:100vh; height:100lvh; z-index:-1; pointer-events:none; overflow:hidden; background:var(--background); }
 [data-style=glass] .glass-campus { position:absolute; inset:0; background-image:var(--photo-night); background-size:cover; background-position:50% 38%; opacity:var(--wp-photo); filter:saturate(calc(.3 + var(--lg2,0) * .7)); }
-[data-style=glass] .glass-atmosphere { position:absolute; inset:0; background:linear-gradient(180deg,var(--background) 0%,var(--wp-wash) 32%,transparent 65%,var(--background) 100%); }
+[data-style=glass] .glass-atmosphere { position:absolute; inset:0; background:linear-gradient(180deg,var(--background) 0%,var(--wp-wash) 32%,transparent 65%,var(--wp-foot) 100%); }
 [data-style=glass] .glass-horizon { position:absolute; inset:0; background:radial-gradient(ellipse at 0% 40%,color-mix(in srgb,var(--lecture) 10%,transparent),transparent 60%),linear-gradient(100deg,transparent 20%,color-mix(in srgb,var(--background) 45%,transparent)); }
 [data-style=glass] :is(.msu-hero,.msu-emblem) { display:none; }
 [data-style=glass] .glass-only { display:block; }
@@ -463,7 +463,7 @@ html[data-style=glass] { background:var(--background); }
 }
 :root[data-style=glass] :is(.lesson,.week-day,.now-bar,.glance-line,.notices,.message,.empty,.term-facts div,.term-cal,.term-day,.session-empty,.session-what,.term-dates,.gap,.footer-links button,.changes-banner) {
   -webkit-backdrop-filter:none; backdrop-filter:none; }
-/* balanced и lite: ни одного размытия. */
+/* В balanced размытие остаётся только внутри веб-компонента нижней панели. */
 :root[data-style=glass]:not([data-glass=full]) * { -webkit-backdrop-filter:none!important; backdrop-filter:none!important; }
 /* Без размытия навигация и окна — плотный тон того же цвета с бликами и кромкой. */
 :root[data-style=glass]:not([data-glass=full]) {
@@ -547,14 +547,14 @@ html[data-style=glass] { background:var(--background); }
 /* ═══ Док — панель разделов ═══
    Тонкая тёмная капсула со светлой кромкой сверху и глубокой тенью; внутри мягкая светлая линза под выбранным
    разделом. Линза едет только по transform (видеокарта) с лёгкой пружиной; иконки тонкие, при нажатии чуть
-   проседают. Живое размытие под доком — только в «Красиво». */
+   проседают. Здесь задан запасной вариант до загрузки веб-компонента. */
 [data-style=glass] .shell { --gutter:20px; max-width:660px; padding-left:20px; padding-right:20px; }
 [data-style=glass] .shell>.dock { left:50%; right:auto; bottom:calc(14px + env(safe-area-inset-bottom)); translate:-50% 0; display:flex; gap:0;
   width:min(344px,calc(100% - 48px)); height:62px; padding:6px; border:0; border-radius:31px;
-  background:linear-gradient(180deg,rgb(255 255 255 / .07),rgb(255 255 255 / 0) 55%), color-mix(in srgb,var(--background) 74%,transparent);
+  background:linear-gradient(180deg,rgb(255 255 255 / .07),rgb(255 255 255 / 0) 55%), color-mix(in srgb,var(--background) 49%,transparent);
   box-shadow:inset 0 0 0 1px rgb(255 255 255 / .09), inset 0 1px 0 rgb(255 255 255 / .14), 0 2px 6px rgb(0 0 0 / .22), 0 22px 44px -16px rgb(0 0 0 / .75);
   -webkit-backdrop-filter:none; backdrop-filter:none; }
-:root[data-style=glass][data-glass=full] .shell>.dock { background:linear-gradient(180deg,rgb(255 255 255 / .08),rgb(255 255 255 / 0) 55%), color-mix(in srgb,var(--background) 52%,transparent);
+:root[data-style=glass][data-glass=full] .shell>.dock { background:linear-gradient(180deg,rgb(255 255 255 / .08),rgb(255 255 255 / 0) 55%), color-mix(in srgb,var(--background) 34%,transparent);
   -webkit-backdrop-filter:blur(22px) saturate(1.6); backdrop-filter:blur(22px) saturate(1.6); }
 [data-style=glass] .dock-lens { display:block; position:absolute; z-index:0; top:6px; bottom:6px; left:6px; width:calc((100% - 12px) / 3); border-radius:25px;
   background:linear-gradient(180deg,rgb(255 255 255 / .17),rgb(255 255 255 / .07));
@@ -567,7 +567,7 @@ html[data-style=glass] { background:var(--background); }
 [data-style=glass] .dock button:active svg { transform:scale(.86); transition-duration:.1s; }
 [data-style=glass] .dock button[data-on] { color:var(--foreground); }
 [data-style=glass] .dock button[data-on] svg { color:var(--g-accent); }
-:root[data-scheme=light][data-style=glass] .shell>.dock { background:linear-gradient(180deg,rgb(255 255 255 / .6),rgb(255 255 255 / 0) 55%), color-mix(in srgb,var(--card) 79%,transparent);
+:root[data-scheme=light][data-style=glass] .shell>.dock { background:linear-gradient(180deg,rgb(255 255 255 / .6),rgb(255 255 255 / 0) 55%), color-mix(in srgb,var(--card) 55%,transparent);
   box-shadow:inset 0 0 0 1px rgb(0 0 0 / .06), inset 0 1px 0 rgb(255 255 255 / .9), 0 2px 6px rgb(20 40 60 / .1), 0 20px 40px -16px rgb(20 40 60 / .4); }
 :root[data-scheme=light][data-style=glass] .dock-lens { background:linear-gradient(180deg,#fff,rgb(255 255 255 / .75)); box-shadow:inset 0 0 0 1px rgb(0 0 0 / .05), 0 6px 14px -6px rgb(20 40 60 / .35); }
 :root[data-style=glass][data-glass=lite] .dock-lens { box-shadow:none; }
@@ -718,8 +718,12 @@ html[data-style=glass] { background:var(--background); }
   }
   &[data-winter-view=alley] .glass-campus { background-image:var(--winter-alley); }
   &[data-winter-view=clock] .glass-campus { background-image:var(--winter-clock); }
-  &[data-winter-view=lights] .glass-campus { background-image:var(--winter-lights); background-position:50% 56%; }
-  &[data-winter-view=haze] .glass-campus { background-image:var(--winter-haze); background-position:50% 50%; }
+  &[data-winter-view=lights] .glass-campus { background-image:var(--winter-lights); background-position:50% 56%; filter:none; }
+  /* The spire is at 51.2% of this photo. Extend the left edge so that
+     51.2% of the cover box also sits at the centre on wide screens. */
+  &[data-winter-view=haze] .glass-campus {
+    left:-2.46%; background-image:var(--winter-haze); background-position:51.2% 50%; filter:none;
+  }
   & .winter-views { grid-template-columns:repeat(5,minmax(0,1fr)); }
   & .winter-views button { font-size:clamp(11px,3.35vw,13px); padding:0; }
   /* Portrait cover shows only the muted centre of the clock photo.
@@ -731,7 +735,8 @@ html[data-style=glass] { background:var(--background); }
   @media (prefers-reduced-motion:reduce), (prefers-reduced-transparency:reduce), print {
     & .wallpaper::before, & .wallpaper::after { display:none; }
   }
-  &[data-glass=lite] .wallpaper::before, &[data-glass=lite] .wallpaper::after { animation:none; }
+  /* Keep the foreground falling even when the frame monitor lowers quality. */
+  &[data-glass=lite] .wallpaper::before { display:none; }
 }
 /* Seamless tiles rendered with react-snowfall. No canvas redraw or layout
    reads during navigation, and the original photo stays cached on iOS. */
@@ -775,9 +780,15 @@ html[data-style=glass] { background:var(--background); }
     background:url('/brand/winter-skate.webp') no-repeat bottom 7px right 9px / 41px auto,var(--winter-ice);
     padding-bottom:44px;
   }
+  /* Leave the right edge clear. One tint behind the text keeps the
+     photograph visible through lessons, events and days off alike. */
+  & .day, & .week-list {
+    --winter-panel:linear-gradient(98deg,#0a1b30bd 6%,#0a1b308a 46%,#0a1b304d 75%,#0a1b3014);
+  }
+  & .day :is(.lesson,.event-line,.empty), & .week-list .week-day { text-shadow:0 1px 4px #041328de; }
   & .day>.event-line {
     padding:15px 18px; box-shadow:var(--winter-edge);
-    background:linear-gradient(115deg,#7491cc33,transparent 65%),linear-gradient(98deg,#0f243eee 10%,#0f243edb 56%,#0f243eb0);
+    background:linear-gradient(115deg,#7491cc26,transparent 54%),var(--winter-panel);
   }
   & .day>.event-line time { color:var(--accent-ink); font-variant-numeric:tabular-nums; }
   & .event-line.credit { --event:#88cfe4; }
@@ -787,10 +798,10 @@ html[data-style=glass] { background:var(--background); }
   & .lesson.current { --g-tint:linear-gradient(130deg,#ffcc801e,transparent 72%); }
   & .day .list .lesson {
     background:var(--g-tint,linear-gradient(transparent,transparent)),
-      linear-gradient(98deg,var(--c-fill) 12%,#0a1b30bc 57%,#0a1b3096);
+      var(--winter-panel);
   }
-  & .day .list .lesson.past { background:linear-gradient(98deg,var(--c-past) 12%,#0b1c3296); }
-  & .week-list .week-day { background:linear-gradient(99deg,#13263de8 12%,#13263dd9 57%,#13263db5); }
+  & .day .list .lesson.past, & .week-list .week-day { background:var(--winter-panel); }
+  & .lesson .tag { text-shadow:none; }
   & .list .lesson:not(.lecture,.current), & .week-day { box-shadow:var(--winter-edge); }
   & .week-day.today .week-head { background:linear-gradient(112deg,#fcc57829,transparent); }
   & .gap .gap-label { color:#e4edf9; box-shadow:var(--winter-edge); }
@@ -798,10 +809,8 @@ html[data-style=glass] { background:var(--background); }
   /* A winter postcard. The silhouette stays below the text and the link. */
   & .day .empty {
     isolation:isolate; overflow:hidden; padding:24px 18px 62px; color:#d5e5f7;
-    background:radial-gradient(ellipse at 48% -15%,#4c7ba99c,transparent 66%),
-      url('/brand/snow-far.webp') repeat top / 500px auto,
-      linear-gradient(178deg,#0c204163 22%,#213e5e69 70%,#45648790),
-      linear-gradient(98deg,#0c2041ea 10%,#142f50cc 54%,#16365765);
+    background:url('/brand/snow-far.webp') repeat top / 500px auto,
+      radial-gradient(ellipse at 46% -15%,#78b3ef47,transparent 58%),var(--winter-panel);
     box-shadow:var(--winter-edge);
   }
   & .day .empty svg { display:none; }
@@ -813,10 +822,13 @@ html[data-style=glass] { background:var(--background); }
   & .day:is([data-scene=before],[data-scene=classes]) .empty::before { background-image:url('/brand/winter-moon.webp'); }
   & .day .empty::after {
     content:''; position:absolute; pointer-events:none; inset:auto -3px -2px; height:62px;
-    background:linear-gradient(100deg,#0b1c34 12%,#0b1c34ef 58%,#0b1c34b3); z-index:-1;
+    background:linear-gradient(100deg,#0b1c34e6 12%,#0b1c34ae 58%,#0b1c3433); z-index:-1;
     mask:url('/brand/winter-forest.webp') center bottom/100% 100% no-repeat,url('/brand/winter-forest.webp') center bottom/62% 70% repeat-x;
   }
   & .day .empty p { margin:8px auto 0; max-width:21ch; font-size:clamp(18px,4.7vw,22px); line-height:1.24; }
-  & .day .empty small { margin-top:7px; }
+  & .day .empty small { margin-top:7px; color:#e7f2ff; }
+  @media (prefers-reduced-transparency:reduce) {
+    & .day, & .week-list { --winter-panel:var(--card); }
+  }
   & .day .empty .text-button { color:var(--g-accent); text-underline-offset:4px; }
 }

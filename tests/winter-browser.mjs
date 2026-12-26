@@ -3,7 +3,7 @@ import {setup} from './browser-config.mjs';
 
 const {browser,base}=await setup();
 try {
-  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'ru-RU',timezoneId:'Europe/Moscow',serviceWorkers:'block'});
+  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true,locale:'ru-RU',timezoneId:'Europe/Moscow',serviceWorkers:'block'});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.setDefaultTimeout(9500);
@@ -18,6 +18,14 @@ try {
     await page.locator('.glass-campus').waitFor({state:'attached'});
     await page.waitForFunction(name=>getComputedStyle(document.querySelector('.glass-campus')).backgroundImage.includes('winter-'+name+'.webp'),name);
     await page.locator('.wallpaper[data-baked]').waitFor({state:'attached'});
+    if (name==='lights' || name==='haze') {
+      const {height,display,quality}=await page.locator('.wallpaper canvas').evaluate(c=>({
+        height:c.height,display:c.clientHeight,quality:document.documentElement.dataset.glass
+      }));
+      // On a portrait screen the landscape image runs out of source pixels before 3×.
+      const sourceHeight=name==='haze'?2048:3072;
+      assert.equal(height,quality==='lite'?display*2:Math.min(display*3,sourceHeight));
+    }
   };
   await checkPicture('night');
   await page.setViewportSize({width:320,height:740});
@@ -32,7 +40,15 @@ try {
   await page.reload();
   await checkPicture('alley');
   assert.equal(await page.locator('html').getAttribute('data-theme'),'winter-evening');
-  console.log('PASS winter backgrounds and saved selection');
+  const tier=await page.locator('html').getAttribute('data-glass');
+  await page.evaluate(()=>{document.documentElement.dataset.glass='lite';});
+  const snow=await page.locator('.wallpaper').evaluate(el=>getComputedStyle(el,'::after').transform);
+  await page.waitForFunction(first=>{
+    const layer=getComputedStyle(document.querySelector('.wallpaper'),'::after');
+    return layer.display!=='none' && layer.transform!=='none' && layer.transform!==first;
+  },snow);
+  await page.evaluate(t=>{document.documentElement.dataset.glass=t;},tier);
+  console.log('PASS winter backgrounds, saved selection and moving snow in lite mode');
 
   const pager=page.locator('main > .pager');
   // The archived test fixture has no end-of-term calendar and opens on Monday 28th.

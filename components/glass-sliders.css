@@ -19,7 +19,16 @@
   @media (min-width:700px) { & .shell { left:calc(50vw - 50%); } }
   & .shell>.tabs.dock {
     left:50vw; width:min(360px,calc(100vw - 32px)); height:auto; padding:0;
-    background:none; box-shadow:none; overflow:visible; border:0;
+    /* One tint behind the kit's transparent surface. The photo shows
+       through the icons, with a denser lower edge behind small labels. */
+    --dock-blur:blur(8px) saturate(1.4);
+    --dock-tone:var(--background);
+    --dock-top:23%;
+    --dock-base:57%;
+    background:linear-gradient(180deg,
+      color-mix(in srgb,var(--dock-tone) var(--dock-top),transparent) 12%,
+      color-mix(in srgb,var(--dock-tone) var(--dock-base),transparent) 80%);
+    box-shadow:none; overflow:visible; border:0;
     -webkit-backdrop-filter:none; backdrop-filter:none;
   }
   /* Keep a real width for the offscreen snap scrollers and controls.
@@ -48,18 +57,19 @@
   & vmk-glass-dock { width:100%; font-size:11px; padding:4px 8px; }
   & glass-tab { transition:none; }
   & .shell>.tabs.dock { isolation:isolate; contain:layout style; will-change:transform; }
-  &:not([data-glass=full]) vmk-glass-dock { --dock-blur:none; }
   /* Both weights stay mounted. The moving lens selects the glyph, so a
      section render can't swap SVG paths ahead of it. */
   & .dock-glyph { display:grid; width:24px; height:24px; }
   & .dock-glyph svg { grid-area:1/1; width:100%; height:100%; }
   & glass-tab:not([data-current]) .dock-glyph svg+svg,
   & glass-tab[data-current] .dock-glyph svg:first-child { opacity:0; }
-  /* Use one theme-coloured material in the bar. A second backdrop here
-     multiplied the library's grey material into an almost opaque surface. */
-  & vmk-glass-dock { --dock-fill:color-mix(in srgb,var(--background) 71%,transparent); }
-  &[data-scheme=light] vmk-glass-dock { --dock-fill:color-mix(in srgb,var(--card) 78%,transparent); }
-  &[data-scheme=dark] vmk-glass-dock .dock-label { text-shadow:0 1px 4px #0008; }
+  &[data-scheme=light] .shell>.tabs.dock { --dock-tone:var(--card); --dock-top:34%; --dock-base:63%; }
+  &[data-scheme=dark] vmk-glass-dock .dock-label { text-shadow:0 1px 3px #000,0 0 7px #000b; }
+  &[data-glass=balanced] .shell>.tabs.dock { --dock-blur:blur(5px) saturate(1.25); }
+  &[data-glass=lite] .shell>.tabs.dock { --dock-blur:none; --dock-top:44%; --dock-base:68%; }
+  @media (prefers-reduced-transparency:reduce) {
+    &[data-glass] .shell>.tabs.dock { --dock-blur:none; background:var(--card); }
+  }
   & vmk-glass-dock, & vmk-glass-segmented { contain:layout; }
   & vmk-glass-segmented { padding:2px; width:100%; min-width:0; font-size:13px; }
   & glass-segment { padding-inline:5px; }

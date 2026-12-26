@@ -34,14 +34,14 @@ Illuminated University in Moscow
 https://www.pexels.com/photo/illuminated-university-in-moscow-16763475/
 Pexels License
 https://www.pexels.com/license/
-Для winter-lights.webp изменены размер и формат. На сайте применяются кадрирование, тонировка и эффект снега.
+Для winter-lights.webp часть деталей восстановлена с помощью ImageGen, изменены размер и формат. На сайте применяются кадрирование, тонировка и эффект снега.
 
 Vyacheslav Argenberg
 Moscow State University in winter haze, Moscow, Russia
 https://commons.wikimedia.org/wiki/File:Moscow_State_University_in_winter_haze,_Moscow,_Russia.jpg
 Лицензия CC BY 4.0
 https://creativecommons.org/licenses/by/4.0/
-Для winter-haze.webp изменены размер и формат. На сайте применяются кадрирование, тонировка и эффект снега.
+Для winter-haze.webp часть деталей восстановлена с помощью ImageGen, изменены размер и формат. На сайте применяются кадрирование, тонировка и эффект снега.
 
 Цвета адаптированы из Nord
 https://github.com/nordtheme/nord/blob/develop/src/nord.css

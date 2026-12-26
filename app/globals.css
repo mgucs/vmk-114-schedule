@@ -418,7 +418,8 @@ a.save-task { text-decoration:none; }
 /* Sections: a tab bar at the bottom, where the thumb is. */
 .shell > :not(.msu-hero):not(.msu-emblem):not(.tabs) { position:relative; z-index:1; }
 .shell>.tabs { position:fixed; z-index:30; left:0; right:0; bottom:0; display:flex; justify-content:center; margin:0; padding:7px 0 calc(7px + env(safe-area-inset-bottom)); border-top:1px solid var(--hair);
-  background:color-mix(in srgb,var(--background) 84%,transparent); backdrop-filter:saturate(1.5) blur(20px); -webkit-backdrop-filter:saturate(1.5) blur(20px); }
+  background:color-mix(in srgb,var(--background) 56%,transparent); backdrop-filter:saturate(1.4) blur(12px); -webkit-backdrop-filter:saturate(1.4) blur(12px); }
+@media (prefers-reduced-transparency:reduce) { .shell>.tabs { background:var(--background); } }
 .tabs button { display:flex; flex-direction:column; align-items:center; gap:3px; width:min(160px,50%); padding:2px 0; border:0; background:none; color:var(--muted-foreground); font-size:11px; font-weight:550; text-shadow:none!important; transition:color .15s; }
 .tabs button svg { width:24px; height:24px; stroke-width:1.75; }
 .tabs button[aria-pressed=true] { color:var(--foreground); }

@@ -111,8 +111,8 @@ let selectors=0,borrowed=0;
 
 export function dockLens(shadow:ShadowRoot,compact:boolean){
   const bar=shadow.host as HTMLElement;
-  // The host's light/standard modes disable live backdrop filters. That
-  // rule cannot cross the kit's shadow boundary. Preserve its regular fill.
+  // The kit renders its backdrop inside the shadow root. Pass the
+  // fixed bar's blur budget through without filtering the moving lens.
   const css=document.createElement('style');
   const blur='var(--dock-blur,blur(20px) saturate(1.75))';
   css.textContent=':host>gl-fx>.b{backdrop-filter:'+blur+'!important;-webkit-backdrop-filter:'+blur+'!important}';
