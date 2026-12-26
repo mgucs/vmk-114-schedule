@@ -124,10 +124,8 @@ export function dockLens(shadow:ShadowRoot){
       pill.style.height=h+'px';
       pill.style.borderRadius=h/2+'px';
     },
-    place(x:number,y:number,w:number,h:number,lift:number){
-      if(lift>=1 || !pillWidth || !pillHeight)return;
-      const move='translate3d('+(x-pillWidth/2)+'px,'+(y-pillHeight/2)+'px,0)';
-      pill.style.transform=w===pillWidth && h===pillHeight ? move : move+' scale('+w/pillWidth+','+h/pillHeight+')';
+    transform(x:number,y:number,w:number,h:number){
+      return 'translate3d('+(x-pillWidth/2)+'px,'+(y-pillHeight/2)+'px,0) scale('+w/pillWidth+','+h/pillHeight+')';
     },
     draw(x:number,y:number,w:number,h:number,sx:number,sy:number,lift:number,size:number){
       if(!renderer || !ready)return false;

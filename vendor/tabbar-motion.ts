@@ -101,6 +101,14 @@ function weigh(w: number, h: number) {
 }
 
 const spring = (x = 0): Spring => ({ x, v: 0 })
+
+// VMK: the solver updates springs in place. Save their positions and velocities
+// once per release so a new press can interrupt compositor playback.
+function saveSprings(...springs: Spring[]) {
+  const saved = springs.map(s => ({ ...s }))
+  return () => springs.forEach((s, i) => Object.assign(s, saved[i]))
+}
+
 /** `unit`: how many px one of the spring's own units is on screen. Within a hundredth of a px, and nearly still, it rests. */
 const step = (s: Spring, target: number, { response, damping }: Period, dt: number, unit = 1) => {
   const moving = stepSpring(s, target, { omega: (2 * Math.PI) / response, zeta: damping }, dt)
@@ -142,6 +150,16 @@ function createFlex() {
     height,
     drift,
     reset,
+    // The acceleration estimate also depends on the previous sample and
+    // the targets prepared for the next step. Each step replaces `to`.
+    checkpoint() {
+      const restore = saveSprings(width, height, drift)
+      const saved = { at, speed, change, sampled, since, to }
+      return () => {
+        ({ at, speed, change, sampled, since, to } = saved)
+        restore()
+      }
+    },
     /** `x`: the lens's centre on the page; `w`, `h`: the size it is on its way to. */
     step(dt: number, x: number, w: number, h: number) {
       since += dt
@@ -308,6 +326,28 @@ export function createTabBarMotion(size: TabBarSize, selected: number) {
       arriving = Math.abs(x.x - goal) >= TAB_BAR.near
       lowering = !arriving
       return index
+    },
+    /** VMK: call after release. Advance to rest, keeping one checkpoint for
+     * interruption. Frame 0 is the first step, -1 is the instant of release. */
+    planRelease(dt: number) {
+      if (!Number.isFinite(dt) || dt <= 0) throw new RangeError('Expected a positive frame interval in seconds')
+      const restore = saveSprings(x, w, lift, clear, grow, pullX, pullY, strain)
+      const restoreFlex = flex.checkpoint()
+      const saved = { at, index, goal, wide, how, raised, raisedFor, lowering, arriving, bending, weight, to, hold }
+      const frames: TabBarFrame[] = []
+      const limit = Math.min(4096, Math.ceil(3 / dt))
+      const advance = this.step
+      do {
+        frames.push(advance(dt))
+      } while (frames.length < limit && frames[frames.length - 1].moving)
+
+      const resume = (frame: number) => {
+        ({ at, index, goal, wide, how, raised, raisedFor, lowering, arriving, bending, weight, to, hold } = saved)
+        restore()
+        restoreFlex()
+        for (let i = 0; i <= frame && i < frames.length; i++) advance(dt)
+      }
+      return { frames, resume }
     },
     /** Chosen from outside (a key, a controlled value): the pill slides there, and stays a pill. */
     select(i: number) {

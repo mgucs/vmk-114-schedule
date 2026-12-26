@@ -29,8 +29,20 @@
   @supports not (content-visibility:hidden) {
     & [data-dock-pane][inert] { visibility:hidden; pointer-events:none; }
   }
-  & [data-dock-pane][data-enter=right].pane { animation:pane-from-right .28s var(--glide) backwards; }
-  & [data-dock-pane][data-enter=left].pane { animation:pane-from-left .28s var(--glide) backwards; }
+  /* The full calendar can be several screens tall. Keep its scroller
+     stationary when opening a section, and skip off-screen date lists. */
+  & [data-dock-pane=calendar] {
+    & .term-grid { contain:layout; }
+    & .term-cell .n { display:block; line-height:34px; text-align:center; z-index:auto; }
+    & .term-cell::after { z-index:auto; }
+    & .term-cell:not(.classes,.credit,.exam,.event)::after { content:none; }
+    & .term-dates ul { content-visibility:auto; contain-intrinsic-block-size:auto 860px; }
+  }
+  /* Reuse the lightweight glass edge on the large cards. */
+  & [data-dock-pane] { --c-shadow:inset 0 0 0 1px rgb(255 255 255 / .10),inset 0 1px 0 rgb(255 255 255 / .06); }
+  &[data-scheme=light] [data-dock-pane] { --c-shadow:inset 0 0 0 1px rgb(255 255 255 / .65); }
+  & [data-dock-pane=session][data-enter=right].pane { animation:pane-from-right .28s var(--glide) backwards; }
+  & [data-dock-pane=session][data-enter=left].pane { animation:pane-from-left .28s var(--glide) backwards; }
   & :is(vmk-glass-dock,glass-tab,glass-segmented,glass-segment,glass-slider,glass-switch) { touch-action:none; }
   /* GlassTabBar ROW_IN / PILL_OVER. The pill overlaps each tab by 4px. */
   & vmk-glass-dock { width:100%; font-size:11px; padding:4px 8px; }

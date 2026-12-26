@@ -75,17 +75,33 @@ function connect(host:ScheduleDock,choose:(key:string)=>void){
   }
   mark();
   let lastFrame:TabBarFrame|null=null;
-  function draw(f:TabBarFrame){
+  function pose(f:TabBarFrame){
     const {bar,lens:shape,up}=f;
     const x=shape.x,y=size.h/2,w=shape.w,h=(size.h-2*OVER+shape.grow)*shape.sy;
     const sx=w/lw,sy=h/lh;
-    rail.style.transform=f.moving?'translate3d('+bar.x+'px,'+bar.y+'px,0) scale('+bar.sx+','+bar.sy+')':'';
-    lens.style.transform='translate3d('+(x-lw/2)+'px,'+(y-lh/2)+'px,0) scale('+sx+','+sy+')';
-    lens.style.opacity=String(Math.min(1,up*1.5));
-    optics.place(x,y,w,h,up);
-    pill.style.opacity=String(1-up);
+    return {
+      rail:'translate3d('+bar.x+'px,'+bar.y+'px,0) scale('+bar.sx+','+bar.sy+')',
+      lens:'translate3d('+(x-lw/2)+'px,'+(y-lh/2)+'px,0) scale('+sx+','+sy+')',
+      pill:optics.transform(x,y,w,h),
+      opacity:Math.min(1,up*1.5)
+    };
+  }
+  function draw(f:TabBarFrame){
+    const p=pose(f);
+    rail.style.transform=f.moving?p.rail:'';
+    lens.style.transform=p.lens;
+    lens.style.opacity=String(p.opacity);
+    pill.style.transform=p.pill;
+    pill.style.opacity=String(1-f.up);
+    paintInk(f);
+  }
+  function paintInk(f:TabBarFrame){
+    const {lens:shape,up}=f;
+    const {x,w}=shape,y=size.h/2,sx=w/lw,sy=(size.h-2*OVER+shape.grow)*shape.sy/lh;
     let active=motion.selected;
-    if(f.moving)size.slots.forEach((s,i)=>{
+    // The animation starts on the previous resting frame. Its ink must
+    // follow the actual lens position even after selection has changed.
+    size.slots.forEach((s,i)=>{
       if(Math.abs(x-s.x)<Math.abs(x-size.slots[active].x))active=i;
     });
     highlight(active);
@@ -126,9 +142,69 @@ function connect(host:ScheduleDock,choose:(key:string)=>void){
     last=0;
     raf=requestAnimationFrame(frame);
   }
+  // While a finger is down we cannot predict its next move. Once released,
+  // the same spring is deterministic. Give the transforms to the browser
+  // together, before switching panels. The rim, pill and rail can now move
+  // even during layout/paint of the calendar. Only the refracted ink needs
+  // a per-frame WebGL submission, sampled on the same animation timeline.
+  const hz=120;
+  let flight:{cancel:(resume:boolean)=>void}|undefined;
+  function glide(){
+    if(!lastFrame || !lens.animate){run();return;}
+    cancelAnimationFrame(raf);
+    raf=0;
+    const origin=lastFrame;
+    const {frames,resume}=motion.planRelease(1/hz);
+    const count=frames.length;
+    const samples=[origin,...frames];
+    const rim:Keyframe[]=[],base:Keyframe[]=[],track:Keyframe[]=[];
+    let lastInk=0;
+    for(let i=0;i<=count;i++){
+      const f=samples[i],offset=i/count;
+      if(f.up>0)lastInk=i;
+      const p=pose(f);
+      rim.push({offset,transform:p.lens,opacity:p.opacity});
+      base.push({offset,transform:p.pill,opacity:1-f.up});
+      track.push({offset,transform:p.rail});
+    }
+    const options:KeyframeAnimationOptions={duration:count*1000/hz,fill:'both'};
+    const clock=lens.animate(rim,options);
+    const actions=[clock,pill.animate(base,options)];
+    if(track.some(k=>k.transform!==track[0].transform))actions.push(rail.animate(track,options));
+    const at=()=>Math.min(count,Number(clock.currentTime)*hz/1000);
+    function stop(continueHere:boolean){
+      const time=continueHere?at():count,index=Math.floor(time);
+      clock.onfinish=null;
+      cancelAnimationFrame(raf);
+      raf=0;
+      flight=undefined;
+      // Preserve position AND velocity if the next press interrupts a flight.
+      if(index<count)resume(index-1);
+      draw(time===index?samples[index]:motion.step((time-index)/hz));
+      for(const action of actions)action.cancel();
+      host.removeAttribute('data-moving');
+    }
+    function ink(){
+      const time=at(),i=Math.floor(time),a=samples[i],b=samples[i+1];
+      if(!b){stop(false);return;}
+      // Use the same linear interpolation as the transform keyframes, even
+      // when the display refresh does not divide the spring sample rate.
+      const mix=(x:number,y:number)=>x+(y-x)*(time-i);
+      paintInk({...a,up:mix(a.up,b.up),size:mix(a.size,b.size),lens:{
+        x:mix(a.lens.x,b.lens.x),w:mix(a.lens.w,b.lens.w),
+        grow:mix(a.lens.grow,b.lens.grow),sy:mix(a.lens.sy,b.lens.sy)
+      }});
+      // The remaining recoil is entirely on the compositor.
+      raf=time<=lastInk?requestAnimationFrame(ink):0;
+    }
+    clock.onfinish=()=>stop(false);
+    flight={cancel:stop};
+    raf=requestAnimationFrame(ink);
+  }
   draw(motion.step(0));
   const observer=new ResizeObserver(()=>{
     if(host.offsetWidth===size.w && host.offsetHeight===size.h)return;
+    flight?.cancel(false);
     size=geometry();
     lastFrame=null;
     fit();
@@ -153,7 +229,7 @@ function connect(host:ScheduleDock,choose:(key:string)=>void){
   function cancel(){
     detach();
     motion.release(false);
-    run();
+    glide();
   }
   function commit(i:number){
     mark();
@@ -167,15 +243,17 @@ function connect(host:ScheduleDock,choose:(key:string)=>void){
     if(e.type==='pointercancel'){cancel();return;}
     detach();
     const i=motion.release(true);
-    run();
+    glide();
     commit(i);
   }
   function down(e:PointerEvent){
     if(e.button!==0 || finger!==-1)return;
+    const wasMoving=!!flight;
+    flight?.cancel(true);
     const box=host.getBoundingClientRect();
     left=box.left+box.width/2-(lastFrame?.bar.x??0)-size.w/2;
     top=box.top+box.height/2-(lastFrame?.bar.y??0)-size.h/2;
-    if(!motion.press(local(e)))return;
+    if(!motion.press(local(e))){if(wasMoving)run();return;}
     finger=e.pointerId;
     window.addEventListener('pointermove',move,{passive:true});
     window.addEventListener('pointerup',up);
@@ -186,6 +264,7 @@ function connect(host:ScheduleDock,choose:(key:string)=>void){
   function select(key:string){
     const i=keys.indexOf(key);
     if(i<0 || i===motion.selected || motion.held)return;
+    flight?.cancel(true);
     motion.select(i);
     mark();
     run();
@@ -215,6 +294,7 @@ function connect(host:ScheduleDock,choose:(key:string)=>void){
     host.removeEventListener('keydown',keydown);
     host.removeEventListener('click',click);
     cancelAnimationFrame(raf);
+    flight?.cancel(false);
     observer.disconnect();
     rail.style.transform='';
     unwatch();

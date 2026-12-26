@@ -78,16 +78,14 @@ try {
     const lens=el.shadowRoot.querySelector('[part=lens]');
     const center=node=>{const r=node.getBoundingClientRect();return r.left+r.width/2;};
     const from=center(el.firstElementChild), to=center(el.lastElementChild);
-    // Sample the transforms actually submitted, including the first one.
-    // Even on a late frame the spring must not skip a whole intervening tab.
-    el.steps=[];
-    let prior=new DOMMatrix(lens.style.transform).m41;
-    el.motionObserver=new MutationObserver(()=>{
-      const x=new DOMMatrix(lens.style.transform).m41;
-      el.steps.push((x-prior)/(to-from));
-      prior=x;
-    });
-    el.motionObserver.observe(lens,{attributeFilter:['style']});
+    // Inspect the native keyframes on pointerup. The browser now drives
+    // transform independently of JavaScript and inline style mutations.
+    window.addEventListener('pointerup',()=>requestAnimationFrame(()=>{
+      const keys=lens.getAnimations()[0]?.effect.getKeyframes()??[];
+      const x=keys.map(key=>new DOMMatrix(key.transform).m41);
+      el.steps=x.slice(1).map((v,i)=>(v-x[i])/(to-from));
+      el.pillAnimated=el.shadowRoot.querySelector('[part=indicator]').getAnimations().length===1;
+    }),{once:true});
     // Opening a section must not flash the destination and jump back.
     el.highlights=[];
     el.observer=new MutationObserver(records=>{
@@ -110,7 +108,9 @@ try {
   await bar.locator('glass-tab[value=session][data-current]').waitFor();
   assert.deepEqual(await bar.evaluate(el=>{el.observer.disconnect();return el.highlights;}),['calendar','session']);
   await checkInset('right');
-  const steps=await bar.evaluate(el=>{el.motionObserver.disconnect();return el.steps;});
+  const steps=await bar.evaluate(el=>el.steps);
+  assert(await bar.evaluate(el=>el.pillAnimated));
+  assert(steps.length>12,'native animation covers the whole release');
   assert(steps[0]>0 && steps[0]<.07,'the first frame starts moving without jumping');
   assert(Math.max(...steps.map(Math.abs))<.25,'the travelling lens never skips a quarter of the dock');
   await checkPanel('session');
@@ -181,6 +181,8 @@ try {
   await page.mouse.up();
   await page.locator('.term-pager .current .term-cal').waitFor();
   await checkPanel('calendar');
+  assert(await bar.evaluate(el=>el.shadowRoot.querySelector('[part=lens]').getAnimations().length===1),
+    'calendar drag releases to a native animation');
   await checkRest();
   assert(await bar.evaluate(el=>!el.shadowRoot.querySelector('slot').parentElement.style.opacity));
   assert(await page.locator('.term-pager .slide[inert] .term-cal').evaluateAll(cards=>
@@ -191,8 +193,15 @@ try {
   await page.waitForFunction(()=>document.querySelector('.term-pager .current h2')?.textContent.includes('Январь'));
   assert(await page.locator('.term-pager .current h2').evaluate(title=>title.scrollWidth<=title.clientWidth+1));
   await page.setViewportSize({width:390,height:844});
+  // Interrupt a calendar departure during the crossing, then let the
+  // second gesture finish. The old animation cannot overwrite the new one.
+  await dock.getByRole('tab',{name:'Расписание'}).tap();
+  await checkPanel('schedule');
   await dock.getByRole('tab',{name:'Сессия'}).tap();
   await checkPanel('session');
+  await checkRest();
+  await checkInset('right');
+  assert.equal(await bar.getAttribute('value'),'session');
   const switcher=page.getByRole('tablist',{name:'Расписание сессии'});
   const src=await switcher.getByRole('tab',{name:'Зачёты'}).boundingBox();
   const dst=await switcher.getByRole('tab',{name:'Экзамены'}).boundingBox();
